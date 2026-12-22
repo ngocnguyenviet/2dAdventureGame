@@ -4,9 +4,10 @@ import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.systems.IteratingSystem;
+import com.badlogic.ashley.utils.ImmutableArray;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.physics.box2d.BodyDef;
@@ -21,11 +22,12 @@ import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.combat.Weapon.ProjectileType;
 import io.github.com.group31.component.Animation2D;
-import io.github.com.group31.component.Animation2D.AnimationType;
 import io.github.com.group31.component.Attack;
+import io.github.com.group31.component.Chest;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
 import io.github.com.group31.component.Damaged;
+import io.github.com.group31.component.Dead;
 import io.github.com.group31.component.Facing;
 import io.github.com.group31.component.Facing.FacingDirection;
 import io.github.com.group31.component.Graphic;
@@ -37,23 +39,29 @@ import io.github.com.group31.component.Npc;
 import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Player;
 import io.github.com.group31.component.Projectile;
+import io.github.com.group31.component.Respawnable;
+import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.input.Command;
 import io.github.com.group31.input.KeyboardController;
+import io.github.com.group31.quest.QuestManager;
+import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.screen.MenuScreen;
-import io.github.com.group31.ui.model.GameViewModel;
 import io.github.com.group31.tiled.TiledAshleyConfigurator;
+import io.github.com.group31.ui.model.GameViewModel;
+
+import java.util.List;
 
 public class ControllerSystem extends IteratingSystem {
     private static final float POTION_HEAL_AMOUNT = 4f;
 
-    /** Thời gian Dash: thời lượng, tốc độ, cooldown */
-    private static final float DASH_DURATION   = 0.25f;
-    private static final float DASH_SPEED      = 10f;
-    private static final float DASH_COOLDOWN   = 1.0f;
+    /** Dash duration, speed, and cooldown */
+    private static final float DASH_DURATION = 0.25f;
+    private static final float DASH_SPEED    = 10f;
+    private static final float DASH_COOLDOWN = 1.0f;
 
-    /** Tầm auto-aim của phép (tính bằng game units = tiles). */
-    private static final float AUTO_AIM_RANGE  = 6f;
+    /** Auto-aim range for magic wand projectiles (world units = tiles). */
+    private static final float AUTO_AIM_RANGE = 6f;
 
     private final GdxGame game;
     private final AudioService audioService;
@@ -62,12 +70,22 @@ public class ControllerSystem extends IteratingSystem {
     private final AssetService assetService;
     private final TiledAshleyConfigurator configurator;
     private final KeyboardController keyboardController;
+    private final Vector2 tmpDir = new Vector2();
+    private ImmutableArray<Entity> npcEntities;
     private Entity activeNpcEntity = null;
+    private boolean wasInModal = false;
 
-    // --- Dash state (per-player, gắn trên system vì chỉ có 1 player) ---
-    private float dashTimer    = 0f; // thời gian đang dash còn lại
-    private float dashCooldown = 0f; // thời gian hồi chiêu còn lại
-    private final Vector2 dashDir = new Vector2();
+    public ControllerSystem(GdxGame game, AudioService audioService,
+                            GameViewModel viewModel, World physicWorld,
+                            AssetService assetService) {
+        this(game, audioService, viewModel, physicWorld, assetService, null, null);
+    }
+
+    public ControllerSystem(GdxGame game, AudioService audioService,
+                            GameViewModel viewModel, World physicWorld,
+                            AssetService assetService, KeyboardController keyboardController) {
+        this(game, audioService, viewModel, physicWorld, assetService, null, keyboardController);
+    }
 
     public ControllerSystem(GdxGame game, AudioService audioService,
                             GameViewModel viewModel, World physicWorld,
@@ -83,109 +101,252 @@ public class ControllerSystem extends IteratingSystem {
         this.keyboardController = keyboardController;
     }
 
+    @Override
+    public void addedToEngine(Engine engine) {
+        super.addedToEngine(engine);
+        this.npcEntities = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+    }
+
+    @Override
+    public void removedFromEngine(Engine engine) {
+        super.removedFromEngine(engine);
+        this.npcEntities = null;
+        this.activeNpcEntity = null;
+        this.wasInModal = false;
+    }
+
     /**
-     * Processes input commands for the entity, handling movement and actions.
+     * Clears held input, locomotion and any active dash (preserving dash cooldown)
+     * on focus loss or pause without resetting unrelated screen state.
+     */
+    public void clearHeldInputs() {
+        clearEntities(false);
+    }
+
+    /**
+     * Resets active NPC dialogue tracking, held inputs, locomotion and dash state
+     * across portals and screen transitions.
+     */
+    public void resetState() {
+        clearActiveNpc(false);
+        clearEntities(true);
+        this.wasInModal = false;
+    }
+
+    private void clearEntities(boolean resetDashCooldown) {
+        ImmutableArray<Entity> entities = getEntities();
+        if (entities == null) return;
+        for (int i = 0; i < entities.size(); i++) {
+            Entity entity = entities.get(i);
+            Controller controller = Controller.MAPPER.get(entity);
+            if (controller != null) {
+                controller.clearAll();
+            }
+            stopLocomotion(entity, resetDashCooldown);
+        }
+    }
+
+    /**
+     * Processes input commands for the entity, handling movement, modals, combat, and interactions.
      */
     @Override
     protected void processEntity(Entity entity, float deltaTime) {
-        // --- Đếm timer Dash ---
-        if (dashTimer > 0f) {
-            dashTimer -= deltaTime;
-            if (dashTimer < 0f) dashTimer = 0f;
-        }
-        if (dashCooldown > 0f) {
-            dashCooldown -= deltaTime;
-            if (dashCooldown < 0f) dashCooldown = 0f;
-        }
-
-        // Always poll for item use from UI regardless of keyboard input
-        io.github.com.group31.component.Item.Type typeToUse = viewModel.consumeItemToUse();
-        if (typeToUse != null) {
-            handleInventoryItemUse(typeToUse);
-        }
+        validateActiveNpc();
 
         Controller controller = Controller.MAPPER.get(entity);
-        if (controller.getPressedCommands().isEmpty() && controller.getReleasedCommands().isEmpty()) {
+        if (Dead.MAPPER.has(entity)) {
+            controller.clearAll();
+            stopLocomotion(entity, false);
             return;
         }
 
+        // Poll UI item use button regardless of keyboard events
+        Item.Type typeToUse = viewModel.consumeItemToUse();
+        if (typeToUse != null) {
+            handleInventoryItemUse(entity, typeToUse);
+        }
+
+        boolean inModal = viewModel.isMenuOpen() || activeNpcEntity != null;
+        if (inModal != wasInModal) {
+            onModalBoundary(entity, controller);
+            wasInModal = inModal;
+        }
+
+        List<Command> pressed = controller.getPressedCommands();
+
         if (viewModel.isMenuOpen()) {
-            if (controller.getPressedCommands().contains(Command.TOGGLE_MENU) ||
-                controller.getPressedCommands().contains(Command.CANCEL)) {
-                viewModel.toggleMenu();
-                keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
-            } else if (controller.getPressedCommands().contains(Command.OPEN_QUEST)) {
-                if (viewModel.getCurrentTab() == 1) {
+            controller.clearHeldCommands();
+            stopLocomotion(entity, false);
+            for (int i = 0; i < pressed.size(); i++) {
+                Command command = pressed.get(i);
+                if (command == Command.TOGGLE_MENU || command == Command.CANCEL) {
                     viewModel.toggleMenu();
-                    keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
-                } else {
-                    viewModel.setCurrentTab(1);
+                    onModalBoundary(entity, controller);
+                    wasInModal = false;
+                    break;
+                } else if (command == Command.OPEN_QUEST) {
+                    if (viewModel.getCurrentTab() == 1) {
+                        viewModel.toggleMenu();
+                        onModalBoundary(entity, controller);
+                        wasInModal = false;
+                        break;
+                    } else {
+                        viewModel.setCurrentTab(1);
+                    }
+                } else if (command == Command.OPEN_INVENTORY) {
+                    if (viewModel.getCurrentTab() == 0) {
+                        viewModel.toggleMenu();
+                        onModalBoundary(entity, controller);
+                        wasInModal = false;
+                        break;
+                    } else {
+                        viewModel.setCurrentTab(0);
+                    }
+                } else if (command == Command.LEFT) {
+                    viewModel.prevTab();
+                } else if (command == Command.RIGHT) {
+                    viewModel.nextTab();
                 }
-            } else if (controller.getPressedCommands().contains(Command.OPEN_INVENTORY)) {
-                if (viewModel.getCurrentTab() == 0) {
-                    viewModel.toggleMenu();
-                    keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
-                } else {
-                    viewModel.setCurrentTab(0);
-                }
-            } else if (controller.getPressedCommands().contains(Command.LEFT)) {
-                viewModel.prevTab();
-            } else if (controller.getPressedCommands().contains(Command.RIGHT)) {
-                viewModel.nextTab();
             }
-            controller.getPressedCommands().clear();
-            controller.getReleasedCommands().clear();
+            controller.clearPressedCommands();
             return;
         }
 
         if (activeNpcEntity != null) {
-            if (controller.getPressedCommands().contains(Command.INTERACT)) {
-                interactWithNpc(entity);
+            controller.clearHeldCommands();
+            stopLocomotion(entity, false);
+            for (int i = 0; i < pressed.size(); i++) {
+                if (pressed.get(i) == Command.INTERACT) {
+                    interactWithNpc(entity);
+                    if (activeNpcEntity == null) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = false;
+                    }
+                    break;
+                }
             }
-            controller.getPressedCommands().clear();
-            controller.getReleasedCommands().clear();
+            controller.clearPressedCommands();
             return;
         }
 
-        for (Command command : controller.getPressedCommands()) {
+        updateMoveDirection(entity, controller);
+
+        for (int i = 0; i < pressed.size(); i++) {
+            Command command = pressed.get(i);
             switch (command) {
-                case UP    -> moveEntity(entity, 0f, 1f);
-                case DOWN  -> moveEntity(entity, 0f, -1f);
-                case LEFT  -> moveEntity(entity, -1f, 0f);
-                case RIGHT -> moveEntity(entity, 1f, 0f);
                 case SELECT        -> handleAttack(entity);
-                case CANCEL        -> game.setScreen(MenuScreen.class);
+                case CANCEL        -> {
+                    controller.clearHeldCommands();
+                    stopLocomotion(entity, false);
+                    game.setScreen(MenuScreen.class);
+                    controller.clearPressedCommands();
+                    return;
+                }
                 case USE_ITEM      -> usePotion(entity);
-                case INTERACT      -> interactWithNpc(entity);
+                case INTERACT      -> {
+                    interactWithNpc(entity);
+                    if (activeNpcEntity != null) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
+                }
                 case DASH          -> startDash(entity);
                 case SWITCH_WEAPON -> switchWeapon(entity);
                 case TOGGLE_MENU   -> {
                     viewModel.toggleMenu();
-                    keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
+                    if (viewModel.isMenuOpen()) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
                 }
                 case OPEN_QUEST    -> {
-                    viewModel.toggleMenu();
                     viewModel.setCurrentTab(1);
-                    keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
+                    viewModel.toggleMenu();
+                    if (viewModel.isMenuOpen()) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
                 }
                 case OPEN_INVENTORY -> {
-                    viewModel.toggleMenu();
                     viewModel.setCurrentTab(0);
-                    keyboardController.setActiveState(io.github.com.group31.input.GameControllerState.class);
+                    viewModel.toggleMenu();
+                    if (viewModel.isMenuOpen()) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
+                }
+                default -> {
                 }
             }
         }
-        controller.getPressedCommands().clear();
+        controller.clearPressedCommands();
+    }
 
-        for (Command command : controller.getReleasedCommands()) {
-            switch (command) {
-                case UP    -> moveEntity(entity, 0f, -1f);
-                case DOWN  -> moveEntity(entity, 0f, 1f);
-                case LEFT  -> moveEntity(entity, 1f, 0f);
-                case RIGHT -> moveEntity(entity, -1f, 0f);
+    private void onModalBoundary(Entity entity, Controller controller) {
+        if (keyboardController != null) {
+            keyboardController.clearDirectionalKeys();
+        }
+        controller.clearHeldCommands();
+        stopLocomotion(entity, false);
+    }
+
+    private static void updateMoveDirection(Entity entity, Controller controller) {
+        Move move = Move.MAPPER.get(entity);
+        if (move == null) return;
+
+        float dx = (controller.isHeld(Command.RIGHT) ? 1f : 0f) - (controller.isHeld(Command.LEFT) ? 1f : 0f);
+        float dy = (controller.isHeld(Command.UP) ? 1f : 0f) - (controller.isHeld(Command.DOWN) ? 1f : 0f);
+        move.getDirection().set(dx, dy);
+    }
+
+    private static void stopLocomotion(Entity entity, boolean resetDashCooldown) {
+        Move move = Move.MAPPER.get(entity);
+        if (move != null) {
+            move.getDirection().setZero();
+            if (resetDashCooldown) {
+                move.resetDash();
+            } else {
+                move.stopDash();
             }
         }
-        controller.getReleasedCommands().clear();
+        Physic physic = Physic.MAPPER.get(entity);
+        if (physic != null && physic.getBody() != null) {
+            physic.getBody().setLinearVelocity(0f, 0f);
+        }
+    }
+
+    private void validateActiveNpc() {
+        if (activeNpcEntity == null) return;
+        if (!Npc.MAPPER.has(activeNpcEntity)
+            || npcEntities == null
+            || !npcEntities.contains(activeNpcEntity, true)) {
+            clearActiveNpc(true);
+        }
+    }
+
+    private void clearActiveNpc(boolean hideDialogue) {
+        if (activeNpcEntity != null) {
+            Npc npc = Npc.MAPPER.get(activeNpcEntity);
+            if (npc != null) {
+                npc.resetDialogue();
+            }
+            Animation2D animation2D = Animation2D.MAPPER.get(activeNpcEntity);
+            if (animation2D != null) {
+                animation2D.setType(Animation2D.AnimationType.IDLE);
+            }
+            activeNpcEntity = null;
+        }
+        if (hideDialogue && viewModel != null) {
+            viewModel.hideDialogue();
+        }
     }
 
     // =========================================================================
@@ -199,7 +360,6 @@ public class ControllerSystem extends IteratingSystem {
         cs.nextWeapon();
         Weapon w = cs.getCurrentWeapon();
 
-        // Floating text thông báo tên vũ khí
         Transform t = Transform.MAPPER.get(entity);
         if (t != null) {
             float x = t.getPosition().x + t.getSize().x * 0.5f;
@@ -210,18 +370,19 @@ public class ControllerSystem extends IteratingSystem {
     }
 
     // =========================================================================
-    // Attack: cận chiến hoặc bắn đạn tuỳ vũ khí hiện tại
+    // Attack: melee or ranged depending on current weapon
     // =========================================================================
 
     private void handleAttack(Entity entity) {
+        Move move = Move.MAPPER.get(entity);
+        if (move != null && move.isDashing()) return;
+
         CombatState cs = CombatState.MAPPER.get(entity);
         Weapon weapon = (cs != null) ? cs.getCurrentWeapon() : null;
 
         if (weapon == null || weapon.isMelee()) {
-            // Cận chiến — dùng Attack component gốc
             startEntityAttack(entity);
         } else {
-            // Bắn đạn
             fireProjectile(entity, weapon);
         }
     }
@@ -229,7 +390,7 @@ public class ControllerSystem extends IteratingSystem {
     private void startEntityAttack(Entity entity) {
         Attack attack = Attack.MAPPER.get(entity);
         if (attack != null && attack.canAttack()) {
-            attack.startAttack();
+            attack.startMeleeAttack();
         }
     }
 
@@ -241,29 +402,30 @@ public class ControllerSystem extends IteratingSystem {
         ProjectileType projType = weapon.projectileType;
         if (projType == null) return;
 
-        // Cooldown đơn giản: dùng Attack component của player
+        Transform playerT = Transform.MAPPER.get(shooter);
+        if (playerT == null) return;
+
+        // Ranged cooldown uses Attack timer in RANGED mode (never triggers melee AABB or melee SFX)
         Attack attack = Attack.MAPPER.get(shooter);
         if (attack != null && !attack.canAttack()) return;
-        if (attack != null) attack.startAttack();
+        if (attack != null) attack.startRangedAttack();
 
-        // Xác định hướng bắn
-        FacingDirection facing = Facing.MAPPER.get(shooter).getDirection();
-        Vector2 dir = directionVector(facing);
-
-        // Auto-aim cho Fireball
-        if (projType.autoAim) {
-            Vector2 aimTarget = findNearestEnemy(shooter);
-            if (aimTarget != null) {
-                Transform playerT = Transform.MAPPER.get(shooter);
-                Vector2 origin = playerT.getPosition();
-                dir = aimTarget.sub(origin).nor();
-            }
-        }
-
-        // Vị trí xuất phát = tâm nhân vật
-        Transform playerT = Transform.MAPPER.get(shooter);
         float spawnX = playerT.getPosition().x + playerT.getSize().x * 0.5f;
         float spawnY = playerT.getPosition().y + playerT.getSize().y * 0.5f;
+
+        Facing facingComp = Facing.MAPPER.get(shooter);
+        FacingDirection facing = (facingComp != null) ? facingComp.getDirection() : FacingDirection.DOWN;
+        Vector2 dir = directionVector(facing);
+
+        if (projType.autoAim) {
+            Vector2 aimTarget = findNearestEnemy(shooter, spawnX, spawnY);
+            if (aimTarget != null) {
+                aimTarget.sub(spawnX, spawnY);
+                if (aimTarget.len2() > 0.0001f) {
+                    dir = aimTarget.nor();
+                }
+            }
+        }
 
         spawnProjectileEntity(shooter, projType, spawnX, spawnY, dir, weapon.damage);
     }
@@ -274,39 +436,44 @@ public class ControllerSystem extends IteratingSystem {
         Engine engine = getEngine();
         Entity entity = engine.createEntity();
 
-        // --- Transform ---
-        float size = 0.25f; // ~8px tại 32px/unit
+        float size = 0.25f;
         Transform transform = new Transform(
             new Vector2(x - size * 0.5f, y - size * 0.5f),
-            1,                          // z-layer (trên mặt đất)
+            1,
             new Vector2(size, size),
             new Vector2(1f, 1f),
-            0f,                         // rotationDeg
-            0f                          // sortOffsetY
+            0f,
+            0f
         );
         entity.add(transform);
 
-        // --- Graphic: lấy region từ atlas ---
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureAtlas.AtlasRegion region = atlas.findRegion(type.atlasKey);
-        if (region == null) region = atlas.findRegions(type.atlasKey).first();
+        TextureAtlas.AtlasRegion region = null;
+        if (assetService != null) {
+            TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
+            if (atlas != null) {
+                region = atlas.findRegion(type.atlasKey);
+                if (region == null) {
+                    com.badlogic.gdx.utils.Array<TextureAtlas.AtlasRegion> regions = atlas.findRegions(type.atlasKey);
+                    if (!regions.isEmpty()) {
+                        region = regions.first();
+                    }
+                }
+            }
+        }
         entity.add(new Graphic(region, Color.WHITE));
 
-        // --- Attack (chứa damage) ---
         entity.add(new Attack(damage, 0f, null));
 
-        // --- Projectile ---
         Projectile proj = new Projectile(owner, type);
         Vector2 vel = dir.nor().scl(type.speed);
         proj.getVelocity().set(vel);
         entity.add(proj);
 
-        // --- Box2D body (sensor circle) ---
         BodyDef bDef = new BodyDef();
-        bDef.type            = BodyDef.BodyType.DynamicBody;
+        bDef.type          = BodyDef.BodyType.DynamicBody;
         bDef.position.set(x, y);
-        bDef.fixedRotation   = true;
-        bDef.linearDamping   = 0f;
+        bDef.fixedRotation = true;
+        bDef.linearDamping = 0f;
         Body body = physicWorld.createBody(bDef);
         body.setUserData(entity);
 
@@ -314,7 +481,7 @@ public class ControllerSystem extends IteratingSystem {
         circle.setRadius(size * 0.5f);
         FixtureDef fDef = new FixtureDef();
         fDef.shape    = circle;
-        fDef.isSensor = true;   // sensor: không đẩy vật lý, chỉ detect va chạm
+        fDef.isSensor = true;
         body.createFixture(fDef);
         circle.dispose();
 
@@ -325,83 +492,80 @@ public class ControllerSystem extends IteratingSystem {
     }
 
     // =========================================================================
-    // Auto-aim: tìm kẻ địch gần nhất trong tầm AUTO_AIM_RANGE
+    // Auto-aim: find nearest living enemy within AUTO_AIM_RANGE
     // =========================================================================
 
-    private Vector2 findNearestEnemy(Entity shooter) {
-        Transform shooterT = Transform.MAPPER.get(shooter);
-        if (shooterT == null) return null;
-
-        Vector2 origin = shooterT.getPosition();
+    private Vector2 findNearestEnemy(Entity shooter, float originX, float originY) {
         float minDist = AUTO_AIM_RANGE;
         Vector2 best  = null;
 
         for (Entity e : getEngine().getEntitiesFor(Family.all(Life.class, Transform.class).get())) {
             if (e == shooter) continue;
-            if (Player.MAPPER.has(e)) continue; // không tự aim mình
+            if (Player.MAPPER.has(e)) continue;
+            if (Dead.MAPPER.has(e)) continue;
+
+            Life life = Life.MAPPER.get(e);
+            if (life == null || life.getLife() <= 0f) continue;
 
             Transform t = Transform.MAPPER.get(e);
-            float dist  = origin.dst(t.getPosition());
+            float targetX = t.getPosition().x + t.getSize().x * 0.5f;
+            float targetY = t.getPosition().y + t.getSize().y * 0.5f;
+            float dist = Vector2.dst(originX, originY, targetX, targetY);
             if (dist < minDist) {
                 minDist = dist;
-                best    = new Vector2(t.getPosition().x + t.getSize().x * 0.5f,
-                                      t.getPosition().y + t.getSize().y * 0.5f);
+                if (best == null) {
+                    best = new Vector2(targetX, targetY);
+                } else {
+                    best.set(targetX, targetY);
+                }
             }
         }
         return best;
     }
 
     // =========================================================================
-    // Dash
+    // Dash (fixed-step via Move + PhysicMoveSystem)
     // =========================================================================
 
     private void startDash(Entity entity) {
-        if (dashCooldown > 0f) return; // còn hồi chiêu
+        if (Dead.MAPPER.has(entity)) return;
 
         Move move = Move.MAPPER.get(entity);
-        if (move == null) return;
+        if (move == null || !move.canDash()) return;
 
-        // Hướng dash = hướng đang chạy hoặc hướng nhìn nếu đứng yên
+        Attack attack = Attack.MAPPER.get(entity);
+        if (attack != null && attack.isAttacking()) return;
+
         if (!move.getDirection().isZero()) {
-            dashDir.set(move.getDirection()).nor();
+            tmpDir.set(move.getDirection());
         } else {
-            FacingDirection f = Facing.MAPPER.get(entity).getDirection();
-            dashDir.set(directionVector(f));
+            Facing facing = Facing.MAPPER.get(entity);
+            FacingDirection f = (facing != null) ? facing.getDirection() : FacingDirection.DOWN;
+            setDirectionVector(f, tmpDir);
         }
 
-        dashTimer    = DASH_DURATION;
-        dashCooldown = DASH_COOLDOWN;
-
-        // Chuyển animation sang ROLL
-        Animation2D anim = Animation2D.MAPPER.get(entity);
-        if (anim != null) anim.setType(AnimationType.ROLL);
-
-        // Áp lực vận tốc trực tiếp lên Body
-        Physic physic = Physic.MAPPER.get(entity);
-        if (physic != null) {
-            Body body = physic.getBody();
-            body.setLinearVelocity(dashDir.x * DASH_SPEED, dashDir.y * DASH_SPEED);
-        }
+        move.startDash(tmpDir.x, tmpDir.y, DASH_SPEED, DASH_DURATION, DASH_COOLDOWN);
     }
 
     // =========================================================================
-    // Helper: uống thuốc
+    // Item use: H hotkey & inventory USE button
     // =========================================================================
 
     private void usePotion(Entity entity) {
-        // Keep the method but do nothing or keep it for hotkey "Q" if we want.
-        // Actually, let's keep the Q hotkey working for potion, but it uses whatever is selected.
-        // Wait, the plan says remove it from USE_ITEM if we move entirely, or map it.
-        // Let's just make the Q key use the currently selected item.
-        io.github.com.group31.component.Item.Type type = viewModel.getSelectedItemType();
-        if (type != null) {
-            handleInventoryItemUse(type);
+        Inventory inventory = Inventory.MAPPER.get(entity);
+        if (inventory == null) return;
+
+        Item.Type selected = viewModel.getSelectedItemType();
+        if ((selected == Item.Type.POTION_HEALTH || selected == Item.Type.HEART_CONTAINER)
+            && inventory.getItemCount(selected) > 0) {
+            handleInventoryItemUse(entity, selected);
+            return;
         }
+        handleInventoryItemUse(entity, Item.Type.POTION_HEALTH);
     }
 
-    private void handleInventoryItemUse(Item.Type type) {
-        if (getEntities().size() == 0) return;
-        Entity entity = getEntities().first(); // the player
+    private void handleInventoryItemUse(Entity entity, Item.Type type) {
+        if (entity == null || type == null) return;
         Inventory inventory = Inventory.MAPPER.get(entity);
         Life life = Life.MAPPER.get(entity);
         if (inventory == null || life == null) return;
@@ -412,7 +576,9 @@ public class ControllerSystem extends IteratingSystem {
             if (life.getLife() >= life.getMaxLife()) return;
             life.addLife(POTION_HEAL_AMOUNT);
             inventory.removeItem(Item.Type.POTION_HEALTH, 1);
-            audioService.playSound(SoundAsset.HEAL);
+            if (audioService != null) {
+                audioService.playSound(SoundAsset.HEAL);
+            }
 
             Transform transform = Transform.MAPPER.get(entity);
             if (transform != null) {
@@ -425,7 +591,9 @@ public class ControllerSystem extends IteratingSystem {
             life.setMaxLife(oldMax + 4f);
             life.setLife(life.getMaxLife());
             inventory.removeItem(Item.Type.HEART_CONTAINER, 1);
-            audioService.playSound(SoundAsset.HEAL);
+            if (audioService != null) {
+                audioService.playSound(SoundAsset.HEAL);
+            }
 
             Transform transform = Transform.MAPPER.get(entity);
             if (transform != null) {
@@ -441,16 +609,8 @@ public class ControllerSystem extends IteratingSystem {
         viewModel.updateInventory(inventory);
     }
 
-    private void moveEntity(Entity entity, float dx, float dy) {
-        Move move = Move.MAPPER.get(entity);
-        if (move != null) {
-            move.getDirection().x += dx;
-            move.getDirection().y += dy;
-        }
-    }
-
     // =========================================================================
-    // NPC Interaction (unchanged)
+    // NPC, Chest, and Special Pickup Interaction
     // =========================================================================
 
     private void interactWithNpc(Entity player) {
@@ -471,16 +631,6 @@ public class ControllerSystem extends IteratingSystem {
                 }
                 npc.resetDialogue();
                 activeNpcEntity = null;
-                Move move = Move.MAPPER.get(player);
-                if (move != null) {
-                    float dx = 0f;
-                    float dy = 0f;
-                    if (keyboardController.isCommandPressed(Command.UP)) dy += 1f;
-                    if (keyboardController.isCommandPressed(Command.DOWN)) dy -= 1f;
-                    if (keyboardController.isCommandPressed(Command.LEFT)) dx -= 1f;
-                    if (keyboardController.isCommandPressed(Command.RIGHT)) dx += 1f;
-                    move.getDirection().set(dx, dy);
-                }
             }
             return;
         }
@@ -502,8 +652,8 @@ public class ControllerSystem extends IteratingSystem {
 
         Entity closestChest = null;
         float minChestDistance = 1.5f;
-        for (Entity chestEntity : getEngine().getEntitiesFor(Family.all(io.github.com.group31.component.Chest.class, Transform.class).get())) {
-            io.github.com.group31.component.Chest chest = io.github.com.group31.component.Chest.MAPPER.get(chestEntity);
+        for (Entity chestEntity : getEngine().getEntitiesFor(Family.all(Chest.class, Transform.class).get())) {
+            Chest chest = Chest.MAPPER.get(chestEntity);
             if (chest.isOpen()) continue;
             Transform chestTransform = Transform.MAPPER.get(chestEntity);
             float dist = playerTransform.getPosition().dst(chestTransform.getPosition());
@@ -514,86 +664,16 @@ public class ControllerSystem extends IteratingSystem {
         }
 
         if (closestChest != null) {
-            io.github.com.group31.component.Chest chest = io.github.com.group31.component.Chest.MAPPER.get(closestChest);
-            chest.setOpen(true);
-
-            io.github.com.group31.component.Respawnable respawnable = closestChest.getComponent(io.github.com.group31.component.Respawnable.class);
-            if (respawnable != null) {
-                io.github.com.group31.save.RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
-            }
-
-            Graphic graphic = Graphic.MAPPER.get(closestChest);
-            if (graphic != null && chest.getOpenRegion() != null) {
-                graphic.setRegion(chest.getOpenRegion());
-            }
-            audioService.playSound(SoundAsset.PICKUP);
-
-            io.github.com.group31.component.Tiled tiled = io.github.com.group31.component.Tiled.MAPPER.get(closestChest);
-            if (tiled != null && tiled.getMapObjectRef() != null && "chest2".equalsIgnoreCase(tiled.getMapObjectRef().getName())) {
-                configurator.spawnChest2Skulls();
-            }
-
-            Transform chestTransform = Transform.MAPPER.get(closestChest);
-            String lootType = chest.getLootType();
-
-            if (lootType.startsWith("WEAPON_")) {
-                CombatState combatState = CombatState.MAPPER.get(player);
-                if (combatState != null) {
-                    io.github.com.group31.combat.Weapon unlocked = null;
-                    if (lootType.endsWith("SWORD")) unlocked = io.github.com.group31.combat.Weapon.SWORD;
-                    else if (lootType.endsWith("BOW")) unlocked = io.github.com.group31.combat.Weapon.BOW;
-                    else if (lootType.endsWith("MAGIC_WAND")) unlocked = io.github.com.group31.combat.Weapon.MAGIC_WAND;
-                    else if (lootType.endsWith("RUSTY_SWORD")) unlocked = io.github.com.group31.combat.Weapon.RUSTY_SWORD;
-
-                    if (unlocked != null) {
-                        boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
-                        if (newlyUnlocked) {
-                            viewModel.showFloatingText("[YELLOW]Nhận: " + unlocked.displayName + "![]",
-                                chestTransform.getPosition().x, chestTransform.getPosition().y + 1f);
-                        } else {
-                            viewModel.showFloatingText("Đã có " + unlocked.displayName + "!",
-                                chestTransform.getPosition().x, chestTransform.getPosition().y + 1f);
-                        }
-                        java.util.List<String> wNames = new java.util.ArrayList<>();
-                        for (io.github.com.group31.combat.Weapon w : combatState.getUnlockedWeapons()) {
-                            wNames.add(w.name());
-                        }
-                        viewModel.updateUnlockedWeapons(wNames);
-                    }
-                }
-            } else if ("EXPLOSION".equalsIgnoreCase(lootType) || "BOMB".equalsIgnoreCase(lootType) || "TRAP".equalsIgnoreCase(lootType)) {
-                audioService.playSound(SoundAsset.TRAP);
-                float dmg = chest.getTrapDamage();
-                viewModel.showFloatingText("[RED]It's a trap! -" + (int)dmg + " HP[]", chestTransform.getPosition().x, chestTransform.getPosition().y + 1f);
-
-                Damaged currentDamage = Damaged.MAPPER.get(player);
-                if (currentDamage != null) {
-                    currentDamage.addDamage(dmg);
-                } else {
-                    player.add(new Damaged(dmg, closestChest));
-                }
-            } else {
-                try {
-                    Item.Type type = Item.Type.valueOf(lootType);
-                    Inventory inventory = Inventory.MAPPER.get(player);
-                    if (inventory != null) {
-                        inventory.addItem(type, 1);
-                        viewModel.showFloatingText("+1 " + type.name(), chestTransform.getPosition().x, chestTransform.getPosition().y + 1f);
-                        viewModel.updateInventory(inventory);
-                    }
-                } catch (Exception e) {
-                    com.badlogic.gdx.Gdx.app.error("ControllerSystem", "Invalid loot type in chest: " + lootType);
-                }
-            }
+            handleChestInteraction(player, closestChest);
             return;
         }
 
         if (closestNpc != null) {
             Npc npc = Npc.MAPPER.get(closestNpc);
             if (npc != null && "coin1".equalsIgnoreCase(npc.getName())) {
-                getEngine().removeEntity(closestNpc);
                 Transform coinTransform = Transform.MAPPER.get(closestNpc);
-                if (coinTransform != null) {
+                getEngine().removeEntity(closestNpc);
+                if (coinTransform != null && configurator != null) {
                     float cx = coinTransform.getPosition().x;
                     float cy = coinTransform.getPosition().y;
                     configurator.spawnBomb(cx - 1f, cy);
@@ -604,67 +684,66 @@ public class ControllerSystem extends IteratingSystem {
 
             if (npc != null && "coin2".equalsIgnoreCase(npc.getName())) {
                 getEngine().removeEntity(closestNpc);
-                configurator.spawnCoin2Slimes();
+                if (configurator != null) {
+                    configurator.spawnCoin2Slimes();
+                }
                 return;
             }
 
             if (npc != null && "coin3".equalsIgnoreCase(npc.getName())) {
-                audioService.playSound(SoundAsset.PICKUP);
+                if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
                     inventory.addItem(Item.Type.COIN, 1);
                     viewModel.updateInventory(inventory);
-                    int count = 0;
-                    if (inventory.getItemCount(Item.Type.COIN) >= 1) count++;
-                    if (inventory.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
-                    if (inventory.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
-                    Transform transform = Transform.MAPPER.get(player);
-                    if (transform != null) {
-                        viewModel.showFloatingText("[YELLOW]Nhat: Silver Coin (" + count + "/3)![]",
-                            transform.getPosition().x, transform.getPosition().y + 1f);
-                    }
+                    int count = countRelics(inventory);
+                    viewModel.showFloatingText("[YELLOW]Picked up: Silver Coin (" + count + "/3)![]",
+                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
             }
 
             if (npc != null && "silvercup".equalsIgnoreCase(npc.getName())) {
-                audioService.playSound(SoundAsset.PICKUP);
+                if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
                     inventory.addItem(Item.Type.SILVER_CUP, 1);
                     viewModel.updateInventory(inventory);
-                    int count = 0;
-                    if (inventory.getItemCount(Item.Type.COIN) >= 1) count++;
-                    if (inventory.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
-                    if (inventory.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
-                    Transform transform = Transform.MAPPER.get(player);
-                    if (transform != null) {
-                        viewModel.showFloatingText("[YELLOW]Nhat: Silver Cup (" + count + "/3)![]",
-                            transform.getPosition().x, transform.getPosition().y + 1f);
-                    }
+                    int count = countRelics(inventory);
+                    viewModel.showFloatingText("[YELLOW]Picked up: Silver Cup (" + count + "/3)![]",
+                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
             }
 
-
+            if (npc != null && "Heart Container".equalsIgnoreCase(npc.getName())) {
+                if (audioService != null) audioService.playSound(SoundAsset.HEAL);
+                Life life = Life.MAPPER.get(player);
+                if (life != null) {
+                    life.setMaxLife(life.getMaxLife() + 4f);
+                    life.addLife(4f);
+                    viewModel.updateLifeInfo(life.getMaxLife(), life.getLife());
+                }
+                viewModel.showFloatingText("[RED]+4 Max HP![]",
+                    playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                getEngine().removeEntity(closestNpc);
+                return;
+            }
 
             if (npc != null && ("Gold Key".equalsIgnoreCase(npc.getName()) || "Silver Key".equalsIgnoreCase(npc.getName()))) {
-                audioService.playSound(SoundAsset.PICKUP);
+                if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
                     if ("Gold Key".equalsIgnoreCase(npc.getName())) {
                         inventory.addItem(Item.Type.GOLD_KEY, 1);
                         viewModel.showFloatingText("[GOLD]+1 Gold Key![]",
                             playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
-                        io.github.com.group31.quest.QuestManager.INSTANCE.checkGoldKeyPickup(player);
+                        QuestManager.INSTANCE.checkGoldKeyPickup(player);
                     } else {
                         inventory.addItem(Item.Type.SILVER_KEY, 1);
-                        int count = 0;
-                        if (inventory.getItemCount(Item.Type.COIN) >= 1) count++;
-                        if (inventory.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
-                        if (inventory.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
+                        int count = countRelics(inventory);
                         viewModel.showFloatingText("[LIGHT_GRAY]+1 Silver Key (" + count + "/3)![]",
                             playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                     }
@@ -675,38 +754,26 @@ public class ControllerSystem extends IteratingSystem {
             }
 
             if (npc != null && npc.getName() != null && npc.getName().startsWith("WEAPON_")) {
-                audioService.playSound(SoundAsset.PICKUP);
+                if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 CombatState combatState = CombatState.MAPPER.get(player);
                 if (combatState != null) {
-                    io.github.com.group31.combat.Weapon unlocked = null;
-                    if (npc.getName().endsWith("RUSTY_SWORD")) {
-                        unlocked = io.github.com.group31.combat.Weapon.RUSTY_SWORD;
-                    } else if (npc.getName().endsWith("SWORD")) {
-                        unlocked = io.github.com.group31.combat.Weapon.SWORD;
-                    } else if (npc.getName().endsWith("BOW")) {
-                        unlocked = io.github.com.group31.combat.Weapon.BOW;
-                    } else if (npc.getName().endsWith("MAGIC_WAND")) {
-                        unlocked = io.github.com.group31.combat.Weapon.MAGIC_WAND;
-                    }
-
+                    Weapon unlocked = ItemSystem.weaponForItemName(npc.getName());
                     if (unlocked != null) {
                         boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
                         if (newlyUnlocked) {
-                            viewModel.showFloatingText("[YELLOW]Nhận: " + unlocked.displayName + "![]",
+                            viewModel.showFloatingText("[YELLOW]Received: " + unlocked.displayName + "![]",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
-                            io.github.com.group31.quest.QuestManager.INSTANCE.checkWeaponPickup(player);
                         } else {
-                            viewModel.showFloatingText("Đã có " + unlocked.displayName + "!",
+                            viewModel.showFloatingText("Already have " + unlocked.displayName + "!",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                         }
-
-                        // Sync to viewModel
-                        java.util.List<String> wNames = new java.util.ArrayList<>();
-                        for (io.github.com.group31.combat.Weapon w : combatState.getUnlockedWeapons()) {
-                            wNames.add(w.name());
-                        }
-                        viewModel.updateUnlockedWeapons(wNames);
+                        QuestManager.INSTANCE.checkWeaponPickup(player);
+                        viewModel.updateCombatState(combatState);
                     }
+                }
+                Respawnable respawnable = closestNpc.getComponent(Respawnable.class);
+                if (respawnable != null) {
+                    RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
@@ -717,17 +784,97 @@ public class ControllerSystem extends IteratingSystem {
             if (move != null) {
                 move.getDirection().setZero();
             }
-            Physic physic = Physic.MAPPER.get(player);
-            if (physic != null) {
-                physic.getBody().setLinearVelocity(0f, 0f);
-            }
 
-            // Cập nhật dialogue của NPC dựa trên tiến trình Quest trước khi hiển thị
-            io.github.com.group31.quest.QuestManager.INSTANCE.onTalkToNpc(activeNpcEntity, player);
+            // Update dialogue based on Quest progress before showing
+            QuestManager.INSTANCE.onTalkToNpc(activeNpcEntity, player);
 
             npc.resetDialogue();
             displayNpcDialogue(activeNpcEntity, npc);
         }
+    }
+
+    private void handleChestInteraction(Entity player, Entity closestChest) {
+        Chest chest = Chest.MAPPER.get(closestChest);
+        chest.setOpen(true);
+
+        Respawnable respawnable = closestChest.getComponent(Respawnable.class);
+        if (respawnable != null) {
+            RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
+        }
+
+        Graphic graphic = Graphic.MAPPER.get(closestChest);
+        if (graphic != null && chest.getOpenRegion() != null) {
+            graphic.setRegion(chest.getOpenRegion());
+        }
+        if (audioService != null) {
+            audioService.playSound(SoundAsset.PICKUP);
+        }
+
+        Tiled tiled = Tiled.MAPPER.get(closestChest);
+        if (tiled != null && tiled.getMapObjectRef() != null
+            && "chest2".equalsIgnoreCase(tiled.getMapObjectRef().getName())
+            && configurator != null) {
+            configurator.spawnChest2Skulls();
+        }
+
+        Transform chestTransform = Transform.MAPPER.get(closestChest);
+        float fx = chestTransform != null ? chestTransform.getPosition().x : 0f;
+        float fy = chestTransform != null ? chestTransform.getPosition().y + 1f : 1f;
+        String lootType = chest.getLootType();
+
+        if (lootType != null && lootType.startsWith("WEAPON_")) {
+            CombatState combatState = CombatState.MAPPER.get(player);
+            if (combatState != null) {
+                Weapon unlocked = ItemSystem.weaponForItemName(lootType);
+                if (unlocked != null) {
+                    boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
+                    if (newlyUnlocked) {
+                        viewModel.showFloatingText("[YELLOW]Received: " + unlocked.displayName + "![]", fx, fy);
+                    } else {
+                        viewModel.showFloatingText("Already have " + unlocked.displayName + "!", fx, fy);
+                    }
+                    QuestManager.INSTANCE.checkWeaponPickup(player);
+                    viewModel.updateCombatState(combatState);
+                }
+            }
+        } else if ("EXPLOSION".equalsIgnoreCase(lootType)
+            || "BOMB".equalsIgnoreCase(lootType)
+            || "TRAP".equalsIgnoreCase(lootType)) {
+            if (audioService != null) {
+                audioService.playSound(SoundAsset.TRAP);
+            }
+            float dmg = chest.getTrapDamage();
+            viewModel.showFloatingText("[RED]It's a trap! -" + (int) dmg + " HP[]", fx, fy);
+
+            Damaged currentDamage = Damaged.MAPPER.get(player);
+            if (currentDamage != null) {
+                currentDamage.addDamage(dmg);
+            } else {
+                player.add(new Damaged(dmg, closestChest));
+            }
+        } else if (lootType != null) {
+            try {
+                Item.Type type = Item.Type.valueOf(lootType);
+                Inventory inventory = Inventory.MAPPER.get(player);
+                if (inventory != null) {
+                    inventory.addItem(type, 1);
+                    viewModel.showFloatingText("+1 " + type.name(), fx, fy);
+                    viewModel.updateInventory(inventory);
+                }
+            } catch (Exception e) {
+                if (Gdx.app != null) {
+                    Gdx.app.error("ControllerSystem", "Invalid loot type in chest: " + lootType);
+                }
+            }
+        }
+    }
+
+    private static int countRelics(Inventory inventory) {
+        int count = 0;
+        if (inventory.getItemCount(Item.Type.COIN) >= 1) count++;
+        if (inventory.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
+        if (inventory.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
+        return count;
     }
 
     private void displayNpcDialogue(Entity npcEntity, Npc npc) {
@@ -752,7 +899,7 @@ public class ControllerSystem extends IteratingSystem {
             animation2D.setType(animType);
         }
 
-        // Phân tích người nói từ tiền tố (ví dụ "Player: ..." hoặc "Youth: ...")
+        // Parse speaker prefix (e.g. "Player: ...", "Blacksmith: ...", "Fisherman: ...")
         String displayName = npc.getName();
         String facesetPath = npc.getFacesetPath();
 
@@ -789,6 +936,8 @@ public class ControllerSystem extends IteratingSystem {
             displayName = "Monk";
         } else if ("old man".equalsIgnoreCase(displayName)) {
             displayName = "Old Man";
+        } else if ("forest_spirit".equalsIgnoreCase(displayName)) {
+            displayName = "Forest Spirit";
         }
 
         viewModel.showDialogue(displayName, cleanLine, facesetPath);
@@ -798,13 +947,16 @@ public class ControllerSystem extends IteratingSystem {
     // Utility
     // =========================================================================
 
-    /** Chuyển FacingDirection thành Vector2 đơn vị. */
-    private static Vector2 directionVector(FacingDirection dir) {
+    private static Vector2 setDirectionVector(FacingDirection dir, Vector2 out) {
         return switch (dir) {
-            case UP    -> new Vector2(0f,  1f);
-            case DOWN  -> new Vector2(0f, -1f);
-            case LEFT  -> new Vector2(-1f, 0f);
-            case RIGHT -> new Vector2(1f,  0f);
+            case UP    -> out.set(0f,  1f);
+            case DOWN  -> out.set(0f, -1f);
+            case LEFT  -> out.set(-1f, 0f);
+            case RIGHT -> out.set(1f,  0f);
         };
+    }
+
+    private static Vector2 directionVector(FacingDirection dir) {
+        return setDirectionVector(dir, new Vector2());
     }
 }

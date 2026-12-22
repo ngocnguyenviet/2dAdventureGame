@@ -33,12 +33,15 @@ public class LifeSystem extends IteratingSystem implements EntityListener {
     public void removedFromEngine(Engine engine) {
         super.removedFromEngine(engine);
         engine.removeEntityListener(this);
+        playerDeadFired = false;
     }
 
     @Override
     public void entityAdded(Entity entity) {
         Life life = Life.MAPPER.get(entity);
-        viewModel.updateLifeInfo(life.getMaxLife(), life.getLife());
+        if (viewModel != null) {
+            viewModel.updateLifeInfo(life.getMaxLife(), life.getLife());
+        }
         // Reset flag khi player mới được tạo (ví dụ: restart game)
         playerDeadFired = false;
     }
@@ -58,8 +61,12 @@ public class LifeSystem extends IteratingSystem implements EntityListener {
                 if (!playerDeadFired) {
                     playerDeadFired = true;
                     entity.add(new Dead());
-                    Gdx.app.debug("LifeSystem", "Player died! HP=" + life.getLife() + " → Game Over!");
-                    viewModel.onPlayerDead();
+                    if (Gdx.app != null) {
+                        Gdx.app.debug("LifeSystem", "Player died! HP=" + life.getLife() + " → Game Over!");
+                    }
+                    if (viewModel != null) {
+                        viewModel.onPlayerDead();
+                    }
                 }
             } else {
                 // Enemy/NPC died
@@ -71,7 +78,7 @@ public class LifeSystem extends IteratingSystem implements EntityListener {
         // Hồi HP — chỉ khi còn sống (life > 0) và chưa đầy
         if (!Dead.MAPPER.has(entity) && life.getLife() > 0f && life.getLife() < life.getMaxLife()) {
             life.addLife(life.getLifePerSec() * deltaTime);
-            if (Player.MAPPER.has(entity)) {
+            if (Player.MAPPER.has(entity) && viewModel != null) {
                 viewModel.updateLifeInfo(life.getMaxLife(), life.getLife());
             }
         }

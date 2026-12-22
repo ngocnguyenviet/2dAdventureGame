@@ -27,9 +27,10 @@ public class ProjectileSystem extends IteratingSystem {
     public void update(float deltaTime) {
         toRemove.clear();
         super.update(deltaTime);
-        for (Entity e : toRemove) {
-            getEngine().removeEntity(e);
+        for (int i = 0; i < toRemove.size; i++) {
+            getEngine().removeEntity(toRemove.get(i));
         }
+        toRemove.clear();
     }
 
     @Override
@@ -50,8 +51,11 @@ public class ProjectileSystem extends IteratingSystem {
 
         // Đảm bảo Box2D body luôn giữ đúng vận tốc bay
         // (box2d có thể làm chậm velocity do ma sát linear damping)
-        Body body = Physic.MAPPER.get(entity).getBody();
-        Vector2 vel = proj.getVelocity();
-        body.setLinearVelocity(vel.x, vel.y);
+        Physic physic = Physic.MAPPER.get(entity);
+        Body body = physic != null ? physic.getBody() : null;
+        if (body != null) {
+            Vector2 vel = proj.getVelocity();
+            body.setLinearVelocity(vel.x, vel.y);
+        }
     }
 }

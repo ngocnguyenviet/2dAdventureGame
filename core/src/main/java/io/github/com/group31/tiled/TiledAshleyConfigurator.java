@@ -2,6 +2,9 @@ package io.github.com.group31.tiled;
 
 import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
+import com.badlogic.ashley.core.Family;
+import com.badlogic.ashley.utils.ImmutableArray;
+import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
@@ -12,6 +15,7 @@ import com.badlogic.gdx.maps.MapObjects;
 import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.maps.tiled.TiledMap;
 import com.badlogic.gdx.maps.tiled.TiledMapTile;
+import com.badlogic.gdx.maps.tiled.TiledMapTileSet;
 import com.badlogic.gdx.maps.tiled.TiledMapTileSets;
 import com.badlogic.gdx.maps.tiled.objects.TiledMapTileMapObject;
 import com.badlogic.gdx.math.Rectangle;
@@ -21,8 +25,8 @@ import com.badlogic.gdx.physics.box2d.BodyDef;
 import com.badlogic.gdx.physics.box2d.BodyDef.BodyType;
 import com.badlogic.gdx.physics.box2d.Fixture;
 import com.badlogic.gdx.physics.box2d.FixtureDef;
-import com.badlogic.gdx.physics.box2d.World;
 import com.badlogic.gdx.physics.box2d.PolygonShape;
+import com.badlogic.gdx.physics.box2d.World;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import io.github.com.group31.GdxGame;
 import io.github.com.group31.asset.AssetService;
@@ -30,30 +34,38 @@ import io.github.com.group31.asset.AtlasAsset;
 import io.github.com.group31.asset.MapAsset;
 import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.component.Ai;
-import io.github.com.group31.component.BombComponent;
 import io.github.com.group31.component.Animation2D;
 import io.github.com.group31.component.Animation2D.AnimationType;
 import io.github.com.group31.component.Attack;
+import io.github.com.group31.component.BombComponent;
 import io.github.com.group31.component.CameraFollow;
+import io.github.com.group31.component.Chest;
+import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
+import io.github.com.group31.component.Door;
 import io.github.com.group31.component.Experience;
 import io.github.com.group31.component.Facing;
 import io.github.com.group31.component.Facing.FacingDirection;
 import io.github.com.group31.component.Fsm;
 import io.github.com.group31.component.Graphic;
+import io.github.com.group31.component.Inventory;
+import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Move;
 import io.github.com.group31.component.Npc;
 import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Player;
-import io.github.com.group31.component.Door;
+import io.github.com.group31.component.Respawnable;
+import io.github.com.group31.component.ScarecrowComponent;
 import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.component.Trigger;
-import io.github.com.group31.component.CombatState;
-import io.github.com.group31.component.Inventory;
-import io.github.com.group31.component.Item;
+import io.github.com.group31.save.RespawnState;
 
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 public class TiledAshleyConfigurator {
     private static final Vector2 DEFAULT_PHYSIC_SCALING = new Vector2(1f, 1f);
@@ -64,7 +76,9 @@ public class TiledAshleyConfigurator {
     private final Vector2 tmpVec2;
     private final AssetService assetService;
     private TiledMap currentMap;
-    private final java.util.Map<String, TiledMapTileMapObject> currentMapObjects = new java.util.HashMap<>();
+    private final Map<String, TiledMapTileMapObject> currentMapObjects = new HashMap<>();
+    private final List<Vector2> coin2SlimePositions = new ArrayList<>();
+    private final List<Vector2> chest2SkullPositions = new ArrayList<>();
 
     public TiledAshleyConfigurator(Engine engine, World physicWorld, AssetService assetService) {
         this.engine = engine;
@@ -72,20 +86,15 @@ public class TiledAshleyConfigurator {
         this.tmpMapObjects = new MapObjects();
         this.tmpVec2 = new Vector2();
         this.assetService = assetService;
-        this.coin2SlimePositions.clear();
-        this.chest2SkullPositions.clear();
     }
 
-    public java.util.Map<String, TiledMapTileMapObject> getCurrentMapObjects() {
+    public Map<String, TiledMapTileMapObject> getCurrentMapObjects() {
         return currentMapObjects;
     }
 
-    private final java.util.List<Vector2> coin2SlimePositions = new java.util.ArrayList<>();
-    private final java.util.List<Vector2> chest2SkullPositions = new java.util.ArrayList<>();
-
     private int getGlobalGidForObjectsTile(int localTileId) {
         if (currentMap == null) return localTileId;
-        for (com.badlogic.gdx.maps.tiled.TiledMapTileSet ts : currentMap.getTileSets()) {
+        for (TiledMapTileSet ts : currentMap.getTileSets()) {
             if ("objects".equals(ts.getName())) {
                 int firstgid = ts.getProperties().get("firstgid", 1, Integer.class);
                 return firstgid + localTileId;
@@ -121,14 +130,13 @@ public class TiledAshleyConfigurator {
         createBody(tile.getObjects(),
             new Vector2(x, y),
             DEFAULT_PHYSIC_SCALING,
-            BodyDef.BodyType.StaticBody,
+            BodyType.StaticBody,
             Vector2.Zero,
             "environment");
     }
 
     public void onLoadTrigger(String triggerName, MapObject mapObject) {
         if (mapObject instanceof RectangleMapObject rectMapObj) {
-            // Spawn point: tên bắt đầu bằng "spawn_" → tạo Trigger entity đại diện cho điểm spawn (không tạo physics body)
             if (triggerName.startsWith("spawn_")) {
                 Entity entity = this.engine.createEntity();
                 entity.add(new Trigger(triggerName, 0, rectMapObj));
@@ -149,7 +157,7 @@ public class TiledAshleyConfigurator {
                 entity);
             addEntityPhysic(
                 rectMapObj,
-                BodyDef.BodyType.StaticBody,
+                BodyType.StaticBody,
                 tmpVec2.set(rect.getX(), rect.getY()).scl(GdxGame.UNIT_SCALE),
                 entity);
             int targetId = rectMapObj.getProperties().get("targetId", 0, Integer.class);
@@ -223,75 +231,57 @@ public class TiledAshleyConfigurator {
         String objName = tileMapObject.getName();
         if (objName != null) {
             if (objName.equalsIgnoreCase("scarecrow_1")) {
-                entity.add(new io.github.com.group31.component.ScarecrowComponent(1));
+                entity.add(new ScarecrowComponent(1));
             } else if (objName.equalsIgnoreCase("scarecrow_2")) {
-                entity.add(new io.github.com.group31.component.ScarecrowComponent(2));
+                entity.add(new ScarecrowComponent(2));
             } else if (objName.equalsIgnoreCase("scarecrow_3")) {
-                entity.add(new io.github.com.group31.component.ScarecrowComponent(3));
+                entity.add(new ScarecrowComponent(3));
             }
         }
 
-        boolean isCoin1 = tileMapObject.getName() != null && tileMapObject.getName().equalsIgnoreCase("coin1");
-        boolean isCoin2 = tileMapObject.getName() != null && tileMapObject.getName().equalsIgnoreCase("coin2");
-        boolean isCoin3 = tileMapObject.getName() != null && tileMapObject.getName().equalsIgnoreCase("coin3");
-        boolean isSilverCup = (tileMapObject.getName() != null && tileMapObject.getName().equalsIgnoreCase("silvercup")) || objTileId == 29;
+        boolean isCoin1 = objName != null && objName.equalsIgnoreCase("coin1");
+        boolean isCoin2 = objName != null && objName.equalsIgnoreCase("coin2");
+        boolean isCoin3 = objName != null && objName.equalsIgnoreCase("coin3");
+        boolean isSilverCup = (objName != null && objName.equalsIgnoreCase("silvercup")) || objTileId == 29;
         boolean isInteractableCoin = isCoin1 || isCoin2 || isCoin3 || isSilverCup;
 
         Float respawnTimeObj = tileMapObject.getProperties().get("respawnTime", Float.class);
         if (respawnTimeObj == null) {
             Object prop = tile.getProperties().get("respawnTime");
             if (prop != null) {
-                try { respawnTimeObj = Float.parseFloat(prop.toString()); } catch(Exception ignored){}
+                try {
+                    respawnTimeObj = Float.parseFloat(prop.toString());
+                } catch (Exception ignored) {
+                }
             }
         }
-        
+
         String mapName = mapAsset != null ? mapAsset.name() : "UNKNOWN";
         Integer objId = tileMapObject.getProperties().get("id", Integer.class);
         String uniqueId = mapName + "_" + (objId != null ? objId : tileMapObject.hashCode());
-        
+
         currentMapObjects.put(uniqueId, tileMapObject);
-        
+
         float respawnTime = respawnTimeObj != null ? respawnTimeObj : 0f;
-        entity.add(new io.github.com.group31.component.Respawnable(uniqueId, respawnTime));
-        
-        boolean isRespawning = io.github.com.group31.save.RespawnState.getInstance().isRespawning(uniqueId);
-        
+        entity.add(new Respawnable(uniqueId, respawnTime));
+
+        boolean isRespawning = RespawnState.getInstance().isRespawning(uniqueId);
+
         String classType = tileMapObject.getProperties().get("type", "", String.class);
         if (classType.isBlank()) classType = tile.getProperties().get("type", "", String.class);
-        
+
         if (isRespawning && !"chest".equals(classType)) {
             return; // Entity is still dead/looted, do not spawn
         }
 
-        // ── Rẽ nhánh riêng cho Item tile (không cần Fsm / Facing / Move / AI) ──
+        // ── Item tile branch ──
         String itemTypeStr = tile.getProperties().get("itemType", null, String.class);
         if (!isInteractableCoin && itemTypeStr != null && !itemTypeStr.isBlank()) {
-            BodyType bodyType = BodyType.StaticBody; // item không di chuyển
+            BodyType bodyType = BodyType.StaticBody;
             addEntityPhysic(tile.getObjects(), bodyType, Vector2.Zero, entity);
 
             if (!Physic.MAPPER.has(entity)) {
-                Transform transform = Transform.MAPPER.get(entity);
-                if (transform != null) {
-                    BodyDef bodyDef = new BodyDef();
-                    bodyDef.type = BodyDef.BodyType.StaticBody;
-                    bodyDef.position.set(
-                        transform.getPosition().x + transform.getSize().x * 0.5f,
-                        transform.getPosition().y + transform.getSize().y * 0.5f
-                    );
-                    Body body = this.physicWorld.createBody(bodyDef);
-                    body.setUserData(entity);
-
-                    PolygonShape shape = new PolygonShape();
-                    shape.setAsBox(transform.getSize().x * 0.5f, transform.getSize().y * 0.5f);
-
-                    FixtureDef fixtureDef = new FixtureDef();
-                    fixtureDef.shape = shape;
-                    fixtureDef.isSensor = true;
-                    body.createFixture(fixtureDef);
-                    shape.dispose();
-
-                    entity.add(new Physic(body, new Vector2(body.getPosition())));
-                }
+                addDefaultSensorBox(entity);
             }
 
             if (itemTypeStr.startsWith("WEAPON_")) {
@@ -305,7 +295,7 @@ public class TiledAshleyConfigurator {
             return;
         }
 
-        // ── Rẽ nhánh riêng cho NPC tile ──
+        // ── NPC tile branch ──
         String npcName = tileMapObject.getProperties().get("npcName", null, String.class);
         if (npcName == null) {
             npcName = tile.getProperties().get("npcName", null, String.class);
@@ -329,25 +319,24 @@ public class TiledAshleyConfigurator {
             }
             String[] dialogue = dialogueStr.split("\\|");
 
-            // Đọc đường dẫn faceset: ưu tiên object property, fallback sang tile property
             String facesetPath = tileMapObject.getProperties().get("faceset", null, String.class);
             if (facesetPath == null || facesetPath.isBlank()) {
                 facesetPath = tile.getProperties().get("faceset", null, String.class);
             }
-            if (facesetPath == null || facesetPath.isBlank()) {
+            if ((facesetPath == null || facesetPath.isBlank()) && Gdx.files != null) {
                 String candidatePath1 = "ui/npc_faceset/" + npcName.toLowerCase() + ".png";
                 String candidatePath2 = "ui/npc_faceset/" + npcName + ".png";
                 String candidatePath3 = "ui/npc_faceset/" + npcName + "_faceset.png";
-                if (com.badlogic.gdx.Gdx.files.internal(candidatePath1).exists()) {
+                if (Gdx.files.internal(candidatePath1).exists()) {
                     facesetPath = candidatePath1;
-                } else if (com.badlogic.gdx.Gdx.files.internal(candidatePath2).exists()) {
+                } else if (Gdx.files.internal(candidatePath2).exists()) {
                     facesetPath = candidatePath2;
-                } else if (com.badlogic.gdx.Gdx.files.internal(candidatePath3).exists()) {
+                } else if (Gdx.files.internal(candidatePath3).exists()) {
                     facesetPath = candidatePath3;
                 }
             }
             if (facesetPath != null && facesetPath.isBlank()) {
-                facesetPath = null; // chuẩn hóa chuỗi rỗng → null
+                facesetPath = null;
             }
             if (isInteractableCoin) {
                 facesetPath = null;
@@ -359,38 +348,14 @@ public class TiledAshleyConfigurator {
             entity.add(new Tiled(tileMapObject, getLocalTileId(tileMapObject.getTile())));
             if (isInteractableCoin) {
                 addEntityPhysic(tile.getObjects(), BodyType.StaticBody, Vector2.Zero, entity, true);
+                if (!Physic.MAPPER.has(entity)) {
+                    addDefaultSensorBox(entity);
+                }
             } else {
                 addEntityPhysic(tile.getObjects(), BodyType.StaticBody, Vector2.Zero, entity);
             }
 
-            // Create default sensor body if interactable coin lacks collision objects
-            if (isInteractableCoin && !Physic.MAPPER.has(entity)) {
-                Transform transform = Transform.MAPPER.get(entity);
-                if (transform != null) {
-                    BodyDef bodyDef = new BodyDef();
-                    bodyDef.type = BodyDef.BodyType.StaticBody;
-                    bodyDef.position.set(
-                        transform.getPosition().x + transform.getSize().x * 0.5f,
-                        transform.getPosition().y + transform.getSize().y * 0.5f
-                    );
-                    Body body = this.physicWorld.createBody(bodyDef);
-                    body.setUserData(entity);
-
-                    PolygonShape shape = new PolygonShape();
-                    shape.setAsBox(transform.getSize().x * 0.5f, transform.getSize().y * 0.5f);
-
-                    FixtureDef fixtureDef = new FixtureDef();
-                    fixtureDef.shape = shape;
-                    fixtureDef.isSensor = true;
-                    body.createFixture(fixtureDef);
-                    shape.dispose();
-
-                    entity.add(new Physic(body, new Vector2(body.getPosition())));
-                }
-            }
-
             addEntityAnimation(tile, entity);
-
             this.engine.addEntity(entity);
             return;
         }
@@ -421,12 +386,12 @@ public class TiledAshleyConfigurator {
         }
         entity.add(new Graphic(textureRegion, graphicColor));
         int localTileId = getLocalTileId(tileMapObject.getTile());
-        if (localTileId == 15 || localTileId == 16) {
-            com.badlogic.gdx.Gdx.app.log("TiledAshleyConfigurator", "onLoadObject: loaded tile " + localTileId + " (GID=" + tileMapObject.getTile().getId() + ")");
+        if ((localTileId == 15 || localTileId == 16) && Gdx.app != null) {
+            Gdx.app.log("TiledAshleyConfigurator", "onLoadObject: loaded tile " + localTileId + " (GID=" + tileMapObject.getTile().getId() + ")");
         }
         entity.add(new Tiled(tileMapObject, localTileId));
 
-        io.github.com.group31.component.Chest chest = entity.getComponent(io.github.com.group31.component.Chest.class);
+        Chest chest = entity.getComponent(Chest.class);
         if (chest != null && chest.isOpen()) {
             Graphic graphic = entity.getComponent(Graphic.class);
             if (graphic != null && chest.getOpenRegion() != null) {
@@ -435,6 +400,31 @@ public class TiledAshleyConfigurator {
         }
 
         this.engine.addEntity(entity);
+    }
+
+    private void addDefaultSensorBox(Entity entity) {
+        Transform transform = Transform.MAPPER.get(entity);
+        if (transform == null) return;
+
+        BodyDef bodyDef = new BodyDef();
+        bodyDef.type = BodyType.StaticBody;
+        bodyDef.position.set(
+            transform.getPosition().x + transform.getSize().x * 0.5f,
+            transform.getPosition().y + transform.getSize().y * 0.5f
+        );
+        Body body = this.physicWorld.createBody(bodyDef);
+        body.setUserData(entity);
+
+        PolygonShape shape = new PolygonShape();
+        shape.setAsBox(transform.getSize().x * 0.5f, transform.getSize().y * 0.5f);
+
+        FixtureDef fixtureDef = new FixtureDef();
+        fixtureDef.shape = shape;
+        fixtureDef.isSensor = true;
+        body.createFixture(fixtureDef);
+        shape.dispose();
+
+        entity.add(new Physic(body, new Vector2(body.getPosition())));
     }
 
     private void addEntityDoor(TiledMapTile tile, TiledMapTileMapObject tileMapObject, Entity entity) {
@@ -455,9 +445,9 @@ public class TiledAshleyConfigurator {
         }
 
         if (openTileLocalId != -1) {
-            com.badlogic.gdx.maps.tiled.TiledMapTileSet tileset = null;
+            TiledMapTileSet tileset = null;
             int firstGid = -1;
-            for (com.badlogic.gdx.maps.tiled.TiledMapTileSet ts : currentMap.getTileSets()) {
+            for (TiledMapTileSet ts : currentMap.getTileSets()) {
                 if (ts.getTile(tile.getId()) != null) {
                     tileset = ts;
                     firstGid = ts.getProperties().get("firstgid", 1, Integer.class);
@@ -469,12 +459,12 @@ public class TiledAshleyConfigurator {
                 TiledMapTile openTile = tileset.getTile(firstGid + openTileLocalId);
                 if (openTile != null) {
                     entity.add(new Door(getTextureRegion(tile), getTextureRegion(openTile), openRotation));
-                } else {
-                    com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Door openTileId " + openTileLocalId + " not found in tileset!");
+                } else if (Gdx.app != null) {
+                    Gdx.app.error("TiledAshleyConfigurator", "Door openTileId " + openTileLocalId + " not found in tileset!");
                 }
             }
-        } else {
-             com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Door tile missing openTileId property!");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Door tile missing openTileId property!");
         }
     }
 
@@ -499,13 +489,16 @@ public class TiledAshleyConfigurator {
         Object trapDmgObj = tileMapObject.getProperties().get("trapDamage");
         if (trapDmgObj == null) trapDmgObj = tile.getProperties().get("trapDamage");
         if (trapDmgObj != null) {
-            try { trapDamage = Float.parseFloat(trapDmgObj.toString()); } catch (Exception ignored) {}
+            try {
+                trapDamage = Float.parseFloat(trapDmgObj.toString());
+            } catch (Exception ignored) {
+            }
         }
 
         if (openTileLocalId != -1) {
-            com.badlogic.gdx.maps.tiled.TiledMapTileSet tileset = null;
+            TiledMapTileSet tileset = null;
             int firstGid = -1;
-            for (com.badlogic.gdx.maps.tiled.TiledMapTileSet ts : currentMap.getTileSets()) {
+            for (TiledMapTileSet ts : currentMap.getTileSets()) {
                 if (ts.getTile(tile.getId()) != null) {
                     tileset = ts;
                     firstGid = ts.getProperties().get("firstgid", 1, Integer.class);
@@ -516,18 +509,18 @@ public class TiledAshleyConfigurator {
             if (tileset != null) {
                 TiledMapTile openTile = tileset.getTile(firstGid + openTileLocalId);
                 if (openTile != null) {
-                    io.github.com.group31.component.Chest chest = new io.github.com.group31.component.Chest(getTextureRegion(tile), getTextureRegion(openTile), lootType, trapDamage);
-                    io.github.com.group31.component.Respawnable respawnable = entity.getComponent(io.github.com.group31.component.Respawnable.class);
-                    if (respawnable != null && io.github.com.group31.save.RespawnState.getInstance().isRespawning(respawnable.getEntityId())) {
+                    Chest chest = new Chest(getTextureRegion(tile), getTextureRegion(openTile), lootType, trapDamage);
+                    Respawnable respawnable = entity.getComponent(Respawnable.class);
+                    if (respawnable != null && RespawnState.getInstance().isRespawning(respawnable.getEntityId())) {
                         chest.setOpen(true);
                     }
                     entity.add(chest);
-                } else {
-                    com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Chest openTileId " + openTileLocalId + " not found in tileset!");
+                } else if (Gdx.app != null) {
+                    Gdx.app.error("TiledAshleyConfigurator", "Chest openTileId " + openTileLocalId + " not found in tileset!");
                 }
             }
-        } else {
-             com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Chest tile missing openTileId property!");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Chest tile missing openTileId property!");
         }
     }
 
@@ -554,12 +547,7 @@ public class TiledAshleyConfigurator {
         entity.add(new Attack(damage, damageDelay, soundAsset));
     }
 
-    /**
-     * Adds AI component to non-player entities that have Move + Life.
-     * Detects AI if the tile's "type" property is "mob".
-     */
     private void addEntityAi(TiledMapTile tile, Entity entity) {
-        // Skip player and entities with no movement capability
         if (Player.MAPPER.has(entity)) return;
         if (Move.MAPPER.get(entity) == null) return;
         if (Life.MAPPER.get(entity) == null) return;
@@ -572,10 +560,6 @@ public class TiledAshleyConfigurator {
         entity.add(new Ai(sightRange, attackRange));
     }
 
-    /**
-     * Adds Experience component to entities that give XP when killed.
-     * Reads xpReward from tile properties (default: 0 = no XP).
-     */
     private void addEntityExperience(TiledMapTile tile, Entity entity) {
         float xpReward = tile.getProperties().get("xpReward", 0f, Float.class);
         if (xpReward <= 0f) return;
@@ -589,12 +573,11 @@ public class TiledAshleyConfigurator {
             entity.add(new Inventory());
             entity.add(new CombatState());
 
-            // Spawn test weapons near player for testing combat system
             Transform transform = Transform.MAPPER.get(entity);
             if (transform != null) {
                 float px = transform.getPosition().x;
                 float py = transform.getPosition().y;
-                
+
                 MapAsset asset = currentMap != null ? currentMap.getProperties().get("mapAsset", MapAsset.class) : null;
                 if (asset == MapAsset.VILLAGE_HOUSE) {
                     spawnPotion(px + 2f, py);
@@ -606,7 +589,6 @@ public class TiledAshleyConfigurator {
     private void spawnPotion(float x, float y) {
         Entity itemEntity = this.engine.createEntity();
 
-        // 1. Transform
         float size = 0.5f;
         Transform transform = new Transform(
             new Vector2(x, y),
@@ -618,18 +600,16 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        // 2. Graphic
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("potion_health/potion_health");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("potion_health/potion_health") : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: potion_health/potion_health");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: potion_health/potion_health");
         }
 
-        // 3. Physic Body (StaticBody sensor)
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
@@ -644,21 +624,50 @@ public class TiledAshleyConfigurator {
         shape.dispose();
 
         itemEntity.add(new Physic(body, new Vector2(body.getPosition())));
-
-        // 4. Item component
         itemEntity.add(new Item(Item.Type.POTION_HEALTH, 1f, SoundAsset.PICKUP));
 
         this.engine.addEntity(itemEntity);
     }
 
-    public Entity findNpcByName(String name) {
-        for (Entity entity : engine.getEntities()) {
+    public Entity findNpcByName(String npcName) {
+        if (npcName == null || npcName.isBlank()) return null;
+        ImmutableArray<Entity> npcs = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+        for (int i = 0; i < npcs.size(); i++) {
+            Entity entity = npcs.get(i);
             Npc npc = Npc.MAPPER.get(entity);
-            if (npc != null && name.equalsIgnoreCase(npc.getName())) {
+            if (npc != null && npcName.equalsIgnoreCase(npc.getName())) {
                 return entity;
             }
         }
         return null;
+    }
+
+    public boolean hasNpcNamedNear(String npcName, float x, float y, float radius) {
+        if (npcName == null || npcName.isBlank()) return false;
+        float radiusSq = radius * radius;
+        ImmutableArray<Entity> npcs = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+        for (int i = 0; i < npcs.size(); i++) {
+            Entity entity = npcs.get(i);
+            Npc npc = Npc.MAPPER.get(entity);
+            if (npc == null || !npcName.equalsIgnoreCase(npc.getName())) continue;
+            Transform t = Transform.MAPPER.get(entity);
+            if (t != null && t.getPosition().dst2(x, y) <= radiusSq) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasItemOfType(Item.Type itemType) {
+        if (itemType == null) return false;
+        ImmutableArray<Entity> items = engine.getEntitiesFor(Family.all(Item.class).get());
+        for (int i = 0; i < items.size(); i++) {
+            Item item = Item.MAPPER.get(items.get(i));
+            if (item != null && item.getType() == itemType) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public Entity findEntityByObjectId(int id) {
@@ -675,39 +684,26 @@ public class TiledAshleyConfigurator {
         spawnTestWeapon(Item.Type.WEAPON_RUSTY_SWORD, x, y, "weapon_rusty_sword/weapon_rusty_sword");
     }
 
-    /**
-     * Spawn một cái cần câu di truyền (HEIRLOOM_FISHING_ROD) tại (x, y).
-     * Được gọi bởi QuestManager khi Fisherman kích hoạt quest tìm cần câu.
-     */
+    public void spawnSword(float x, float y) {
+        spawnTestWeapon(Item.Type.WEAPON_SWORD, x, y, "weapon_sword/weapon_sword");
+    }
+
     public void spawnFishingRod(float x, float y) {
         spawnQuestItem(Item.Type.HEIRLOOM_FISHING_ROD, x, y, "jungle_map_key/jungle_map_key");
     }
 
-    /**
-     * Spawn Sacred Spring Water item (phần thưởng từ Fisherman) tại vị trí player.
-     */
     public void spawnSacredSpringWater(float x, float y) {
         spawnQuestItem(Item.Type.SACRED_SPRING_WATER, x, y, "jungle_map_key/jungle_map_key");
     }
 
-    /**
-     * Spawn Frozen Heart item (từ Snow Sprite) tại (x, y).
-     */
     public void spawnFrozenHeart(float x, float y) {
         spawnQuestItem(Item.Type.FROZEN_HEART, x, y, "jungle_map_key/jungle_map_key");
     }
 
-    /**
-     * Spawn một cục quặng Frost-Iron Ore tại (x, y).
-     */
     public void spawnFrostOre(float x, float y) {
         spawnQuestItem(Item.Type.FROST_IRON_ORE, x, y, "jungle_map_key/jungle_map_key");
     }
 
-    /**
-     * Spawn một cụm 5 cục quặng Frost-Iron Ore rải rác quanh vị trí (centerX, centerY).
-     * Được gọi từ QuestManager khi Blacksmith kích hoạt quest stage 12.
-     */
     public void spawnFrostOreCluster(float centerX, float centerY) {
         float[][] offsets = {
             { 0f,    0f  },
@@ -724,7 +720,6 @@ public class TiledAshleyConfigurator {
         }
     }
 
-
     private void spawnQuestItem(Item.Type type, float x, float y, String atlasRegion) {
         Entity itemEntity = this.engine.createEntity();
 
@@ -739,10 +734,9 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion(atlasRegion);
-        if (region == null) {
-            // fallback: dùng region đầu tiên có trong atlas
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegion) : null;
+        if (region == null && atlas != null) {
             region = atlas.findRegion("potion_health/potion_health");
         }
         if (region != null) {
@@ -750,7 +744,7 @@ public class TiledAshleyConfigurator {
         }
 
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
@@ -770,10 +764,10 @@ public class TiledAshleyConfigurator {
         this.engine.addEntity(itemEntity);
     }
 
-    
     public void spawnMagicShard(float x, float y) {
         spawnQuestItem(Item.Type.MAGIC_SHARD, x, y, "magic_shard/magic_shard");
     }
+
     public void spawnLaurelLeaf(float x, float y) {
         spawnQuestItem(Item.Type.LAUREL_LEAF, x, y, "laurel_leaf/laurel_leaf");
     }
@@ -792,16 +786,16 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("jungle_map_key/jungle_map_key");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("jungle_map_key/jungle_map_key") : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: jungle_map_key/jungle_map_key");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: jungle_map_key/jungle_map_key");
         }
 
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
@@ -835,16 +829,16 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("gold_key/gold_key");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("gold_key/gold_key") : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: gold_key/gold_key");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: gold_key/gold_key");
         }
 
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
@@ -868,7 +862,6 @@ public class TiledAshleyConfigurator {
     public void spawnBomb(float x, float y) {
         Entity bombEntity = this.engine.createEntity();
 
-        // 1. Transform
         float size = 0.5f;
         Transform transform = new Transform(
             new Vector2(x, y),
@@ -880,18 +873,16 @@ public class TiledAshleyConfigurator {
         );
         bombEntity.add(transform);
 
-        // 2. Graphic
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("bomb/bomb");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("bomb/bomb") : null;
         if (region != null) {
             bombEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: bomb/bomb");
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: bomb/bomb");
         }
 
-        // 3. Physic Body (StaticBody sensor)
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(bombEntity);
@@ -906,8 +897,6 @@ public class TiledAshleyConfigurator {
         shape.dispose();
 
         bombEntity.add(new Physic(body, new Vector2(body.getPosition())));
-
-        // 4. Item and Bomb components
         bombEntity.add(new Item(Item.Type.BOMB, 1f, SoundAsset.TRAP));
         bombEntity.add(new BombComponent());
 
@@ -917,7 +906,6 @@ public class TiledAshleyConfigurator {
     private void spawnTestWeapon(Item.Type type, float x, float y, String atlasRegionName) {
         Entity itemEntity = this.engine.createEntity();
 
-        // 1. Transform
         float size = 0.5f;
         Transform transform = new Transform(
             new Vector2(x, y),
@@ -929,18 +917,16 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        // 2. Graphic
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion(atlasRegionName);
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegionName) : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: " + atlasRegionName);
+        } else if (Gdx.app != null) {
+            Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: " + atlasRegionName);
         }
 
-        // 3. Physic Body (StaticBody sensor)
         BodyDef bodyDef = new BodyDef();
-        bodyDef.type = BodyDef.BodyType.StaticBody;
+        bodyDef.type = BodyType.StaticBody;
         bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
@@ -955,17 +941,11 @@ public class TiledAshleyConfigurator {
         shape.dispose();
 
         itemEntity.add(new Physic(body, new Vector2(body.getPosition())));
-
-        // 4. Npc component (để nhặt bằng nút E thay vì tự động chạm nhặt)
         itemEntity.add(new Npc(type.name(), new String[0]));
 
         this.engine.addEntity(itemEntity);
     }
 
-    /**
-     * Nếu tile có property "itemType", tạo và gắn component Item tương ứng.
-     * Item entity sử dụng sensor fixture nên không cần các component AI, Move, Life.
-     */
     private void addEntityItem(TiledMapTile tile, Entity entity, String itemTypeStr) {
         if (itemTypeStr == null || itemTypeStr.isBlank()) return;
 
@@ -973,31 +953,33 @@ public class TiledAshleyConfigurator {
         try {
             type = Item.Type.valueOf(itemTypeStr.toUpperCase());
         } catch (IllegalArgumentException e) {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Unknown itemType: " + itemTypeStr);
+            if (Gdx.app != null) {
+                Gdx.app.error("TiledAshleyConfigurator", "Unknown itemType: " + itemTypeStr);
+            }
             return;
         }
 
         SoundAsset sound = switch (type) {
-            case COIN          -> SoundAsset.COIN;
-            case POTION_HEALTH -> SoundAsset.PICKUP;
-            case KEY           -> SoundAsset.PICKUP;
-            case GOLD_KEY      -> SoundAsset.PICKUP;
-            case SILVER_KEY    -> SoundAsset.PICKUP;
-            case SOOTHING_HERB -> SoundAsset.PICKUP;
-            case WEAPON_SWORD  -> SoundAsset.PICKUP;
-            case WEAPON_BOW    -> SoundAsset.PICKUP;
-            case WEAPON_MAGIC_WAND -> SoundAsset.PICKUP;
-            case WEAPON_RUSTY_SWORD -> SoundAsset.PICKUP;
-            case JUNGLE_MAP_KEY -> SoundAsset.PICKUP;
-            case BOMB          -> SoundAsset.TRAP;
-            case SILVER_CUP    -> SoundAsset.PICKUP;
-            case HEART_CONTAINER -> SoundAsset.HEAL;
-            case LAUREL_LEAF   -> SoundAsset.PICKUP;
-            case MAGIC_SHARD   -> SoundAsset.PICKUP;
-            case FROST_IRON_ORE -> SoundAsset.PICKUP;
+            case COIN                -> SoundAsset.COIN;
+            case POTION_HEALTH       -> SoundAsset.PICKUP;
+            case KEY                 -> SoundAsset.PICKUP;
+            case GOLD_KEY            -> SoundAsset.PICKUP;
+            case SILVER_KEY          -> SoundAsset.PICKUP;
+            case SOOTHING_HERB       -> SoundAsset.PICKUP;
+            case WEAPON_SWORD        -> SoundAsset.PICKUP;
+            case WEAPON_BOW          -> SoundAsset.PICKUP;
+            case WEAPON_MAGIC_WAND   -> SoundAsset.PICKUP;
+            case WEAPON_RUSTY_SWORD  -> SoundAsset.PICKUP;
+            case JUNGLE_MAP_KEY      -> SoundAsset.PICKUP;
+            case BOMB                -> SoundAsset.TRAP;
+            case SILVER_CUP          -> SoundAsset.PICKUP;
+            case HEART_CONTAINER     -> SoundAsset.HEAL;
+            case LAUREL_LEAF         -> SoundAsset.PICKUP;
+            case MAGIC_SHARD         -> SoundAsset.PICKUP;
+            case FROST_IRON_ORE      -> SoundAsset.PICKUP;
             case HEIRLOOM_FISHING_ROD -> SoundAsset.PICKUP;
             case SACRED_SPRING_WATER -> SoundAsset.PICKUP;
-            case FROZEN_HEART -> SoundAsset.PICKUP;
+            case FROZEN_HEART        -> SoundAsset.PICKUP;
         };
 
         entity.add(new Item(type, 1f, sound));
@@ -1024,11 +1006,6 @@ public class TiledAshleyConfigurator {
         if (region != null) {
             return region;
         }
-
-        // Region not part of an atlas, or the object has an animation.
-        // If it has an animation, then its region is updated in the AnimationSystem.
-        // If it has no region, then we render the region of the Tiled editor to show something, but
-        // that will add one render call due to texture swapping.
         return tile.getTextureRegion();
     }
 
@@ -1152,48 +1129,36 @@ public class TiledAshleyConfigurator {
         entity.add(new Transform(position, z, size, scaling, rotation, sortOffsetY));
     }
 
-    /**
-     * Tạo một mob entity tại tọa độ thế giới (worldX, worldY) dựa trên tile ID.
-     * Được gọi từ SpawnSystem.
-     *
-     * @param mobTileId ID tile trong tileset của map hiện tại
-     * @param worldX    tọa độ X thế giới (đơn vị game)
-     * @param worldY    tọa độ Y thế giới (đơn vị game)
-     * @return entity mới hoặc null nếu không tìm thấy tile
-     */
     public Entity spawnMob(int mobTileId, float worldX, float worldY) {
         if (currentMap == null) {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "spawnMob: currentMap is null");
+            if (Gdx.app != null) {
+                Gdx.app.error("TiledAshleyConfigurator", "spawnMob: currentMap is null");
+            }
             return null;
         }
 
-        // Tra tile theo local ID trong tileset (firstGid + localId = globalGid)
         TiledMapTileSets tileSets = currentMap.getTileSets();
         TiledMapTile tile = tileSets.getTile(mobTileId);
         if (tile == null) {
-            // Thử tìm qua từng tileset với offset firstGid
-            for (com.badlogic.gdx.maps.tiled.TiledMapTileSet ts : tileSets) {
+            for (TiledMapTileSet ts : tileSets) {
                 tile = ts.getTile(ts.getProperties().get("firstgid", 1, Integer.class) + mobTileId - 1);
                 if (tile != null) break;
             }
         }
         if (tile == null) {
-            com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator",
-                "spawnMob: cannot find tile with id=" + mobTileId);
+            if (Gdx.app != null) {
+                Gdx.app.error("TiledAshleyConfigurator", "spawnMob: cannot find tile with id=" + mobTileId);
+            }
             return null;
         }
 
-        // Tính kích thước texture của tile
         TextureRegion textureRegion = getTextureRegion(tile);
         float sortOffsetY = tile.getProperties().get("sortOffsetY", 0, Integer.class) * GdxGame.UNIT_SCALE;
         int z = tile.getProperties().get("z", 1, Integer.class);
 
-        // Kích thước tile theo pixel → chia UNIT_SCALE để ra world units
         float tileW = textureRegion.getRegionWidth();
         float tileH = textureRegion.getRegionHeight();
 
-        // Tính lại pixelX/pixelY từ worldX/worldY để dùng addEntityTransform
-        // (addEntityTransform sẽ nhân UNIT_SCALE vào bên trong)
         float pixelX = worldX / GdxGame.UNIT_SCALE - tileW * 0.5f;
         float pixelY = worldY / GdxGame.UNIT_SCALE - tileH * 0.5f;
 
@@ -1221,10 +1186,10 @@ public class TiledAshleyConfigurator {
         if (tile == null || currentMap == null) return -1;
         int gid = tile.getId();
         TiledMapTileSets tileSets = currentMap.getTileSets();
-        com.badlogic.gdx.maps.tiled.TiledMapTileSet matchingTileset = null;
+        TiledMapTileSet matchingTileset = null;
         int maxFirstGid = -1;
 
-        for (com.badlogic.gdx.maps.tiled.TiledMapTileSet ts : tileSets) {
+        for (TiledMapTileSet ts : tileSets) {
             int firstgid = ts.getProperties().get("firstgid", 1, Integer.class);
             if (gid >= firstgid && firstgid > maxFirstGid) {
                 maxFirstGid = firstgid;
@@ -1237,5 +1202,4 @@ public class TiledAshleyConfigurator {
         }
         return gid;
     }
-
 }

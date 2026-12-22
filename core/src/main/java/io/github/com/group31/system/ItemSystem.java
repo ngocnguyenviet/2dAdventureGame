@@ -4,25 +4,31 @@ import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.systems.IteratingSystem;
 import com.badlogic.gdx.utils.Array;
+import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Inventory;
 import io.github.com.group31.component.Item;
+import io.github.com.group31.component.Respawnable;
 import io.github.com.group31.component.Transform;
+import io.github.com.group31.quest.QuestManager;
+import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.ui.model.GameViewModel;
 
+import java.util.Locale;
+
 /**
- * Xử lý logic nhặt vật phẩm trên bản đồ:
- *  - Phát hiện item đã được Player "chạm" (collectedBy != null, được set bởi PhysicSystem).
- *  - Nếu là vũ khí: mở khóa trong CombatState, hiển thị floating text vàng.
- *  - Nếu là vật phẩm thường: thêm vào Inventory, phát âm thanh, cập nhật HUD.
- *  - Xóa thực thể item khỏi engine.
+ * Handles map item pickups:
+ *  - Detects items touched by Player (collectedBy != null, set by PhysicSystem).
+ *  - Weapons: unlock in CombatState, play pickup SFX, notify QuestManager, sync HUD.
+ *  - Regular and quest items: add to Inventory, trigger quest hooks, play SFX, sync HUD.
+ *  - Registers respawn timers when Respawnable is present and removes collected entity.
  */
 public class ItemSystem extends IteratingSystem {
     private final AudioService audioService;
     private final GameViewModel viewModel;
-    /** Buffer tạm - tránh ConcurrentModificationException khi remove entity trong lúc iterate. */
+    /** Temporary buffer to avoid ConcurrentModificationException during iteration. */
     private final Array<Entity> toRemove = new Array<>();
 
     public ItemSystem(AudioService audioService, GameViewModel viewModel) {
@@ -35,7 +41,6 @@ public class ItemSystem extends IteratingSystem {
     public void update(float deltaTime) {
         toRemove.clear();
         super.update(deltaTime);
-        // Xóa entity SAU KHI hoàn tất vòng lặp
         for (Entity entity : toRemove) {
             getEngine().removeEntity(entity);
         }
@@ -49,95 +54,105 @@ public class ItemSystem extends IteratingSystem {
 
         Item.Type type = item.getType();
 
-        // --- Xử lý nhặt vũ khí ---
+        // --- Weapon pickup ---
         Weapon unlocked = weaponFor(type);
         if (unlocked != null) {
             CombatState combatState = CombatState.MAPPER.get(collector);
-            if (combatState != null && combatState.unlockWeapon(unlocked)) {
-                // Thông báo vũ khí mới bằng floating text màu vàng
-                Transform t = Transform.MAPPER.get(collector);
-                if (t != null) {
-                    float x = t.getPosition().x + t.getSize().x * 0.5f;
-                    float y = t.getPosition().y + t.getSize().y;
-                    viewModel.showFloatingText(
-                        "[RAINBOW]Nhận: " + unlocked.displayName + "![]", x, y);
+            if (combatState != null) {
+                if (combatState.unlockWeapon(unlocked)) {
+                    Transform t = Transform.MAPPER.get(collector);
+                    if (t != null && viewModel != null) {
+                        float x = t.getPosition().x + t.getSize().x * 0.5f;
+                        float y = t.getPosition().y + t.getSize().y;
+                        viewModel.showFloatingText(
+                            "[RAINBOW]Received: " + unlocked.displayName + "![]", x, y);
+                    }
+                    if (audioService != null) {
+                        audioService.playSound(item.getPickupSound());
+                    }
                 }
-                audioService.playSound(item.getPickupSound());
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkWeaponPickup(collector);
-
-                // Sync to viewModel
-                java.util.List<String> wNames = new java.util.ArrayList<>();
-                for (Weapon w : combatState.getUnlockedWeapons()) {
-                    wNames.add(w.name());
+                QuestManager.INSTANCE.checkWeaponPickup(collector);
+                if (viewModel != null) {
+                    viewModel.updateCombatState(combatState);
                 }
-                viewModel.updateUnlockedWeapons(wNames);
             }
-            io.github.com.group31.component.Respawnable respawnable = entity.getComponent(io.github.com.group31.component.Respawnable.class);
-            if (respawnable != null) {
-                io.github.com.group31.save.RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
-            }
+            registerRespawn(entity);
             toRemove.add(entity);
             return;
         }
 
-        // --- Xử lý vật phẩm ---
+        // --- Regular & quest item pickup ---
         Inventory inventory = Inventory.MAPPER.get(collector);
         if (inventory != null) {
             inventory.addItem(type, 1);
             if (type == Item.Type.POTION_HEALTH) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkPotionPickup(collector);
+                QuestManager.INSTANCE.checkPotionPickup(collector);
             } else if (type == Item.Type.SOOTHING_HERB) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkHerbPickup(collector);
+                QuestManager.INSTANCE.checkHerbPickup(collector);
             } else if (type == Item.Type.GOLD_KEY) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkGoldKeyPickup(collector);
+                QuestManager.INSTANCE.checkGoldKeyPickup(collector);
             } else if (type == Item.Type.JUNGLE_MAP_KEY) {
                 Transform t = Transform.MAPPER.get(collector);
-                if (t != null) {
+                if (t != null && viewModel != null) {
                     float x = t.getPosition().x + t.getSize().x * 0.5f;
                     float y = t.getPosition().y + t.getSize().y;
-                    viewModel.showFloatingText("[RAINBOW]Nhan: Ban do da de![]", x, y);
+                    viewModel.showFloatingText("[RAINBOW]Received: Jungle Pass![]", x, y);
                 }
             } else if (type == Item.Type.FROST_IRON_ORE) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkFrostOrePickup(collector);
+                QuestManager.INSTANCE.checkFrostOrePickup(collector);
             } else if (type == Item.Type.HEIRLOOM_FISHING_ROD) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkFishingRodPickup(collector);
+                QuestManager.INSTANCE.checkFishingRodPickup(collector);
             } else if (type == Item.Type.SACRED_SPRING_WATER) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkSacredWaterPickup(collector);
+                QuestManager.INSTANCE.checkSacredWaterPickup(collector);
             } else if (type == Item.Type.FROZEN_HEART) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkFrozenHeartPickup(collector);
+                QuestManager.INSTANCE.checkFrozenHeartPickup(collector);
             } else if (type == Item.Type.MAGIC_SHARD) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.checkMagicShardPickup(collector);
+                QuestManager.INSTANCE.checkMagicShardPickup(collector);
             }
         }
 
-        // Phát âm thanh
-        if (type == Item.Type.SOOTHING_HERB) {
-            audioService.playSound(io.github.com.group31.asset.SoundAsset.PICKUP);
-        } else {
-            audioService.playSound(item.getPickupSound());
+        if (audioService != null) {
+            if (type == Item.Type.SOOTHING_HERB) {
+                audioService.playSound(SoundAsset.PICKUP);
+            } else {
+                audioService.playSound(item.getPickupSound());
+            }
         }
 
-        // Cập nhật HUD
-        if (inventory != null) {
+        if (inventory != null && viewModel != null) {
             viewModel.updateInventory(inventory);
         }
 
-        io.github.com.group31.component.Respawnable respawnable = entity.getComponent(io.github.com.group31.component.Respawnable.class);
-        if (respawnable != null) {
-            io.github.com.group31.save.RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
-        }
-
+        registerRespawn(entity);
         toRemove.add(entity);
     }
 
-    /** Trả về Weapon tương ứng với Item.Type vũ khí, hoặc null nếu không phải vũ khí. */
-    private static Weapon weaponFor(Item.Type type) {
+    private static void registerRespawn(Entity entity) {
+        Respawnable respawnable = entity.getComponent(Respawnable.class);
+        if (respawnable != null) {
+            RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
+        }
+    }
+
+    /** Returns the Weapon corresponding to a weapon Item.Type, or null if not a weapon. */
+    public static Weapon weaponFor(Item.Type type) {
+        if (type == null) return null;
         return switch (type) {
-            case WEAPON_SWORD      -> Weapon.SWORD;
-            case WEAPON_BOW        -> Weapon.BOW;
-            case WEAPON_MAGIC_WAND -> Weapon.MAGIC_WAND;
+            case WEAPON_SWORD       -> Weapon.SWORD;
+            case WEAPON_BOW         -> Weapon.BOW;
+            case WEAPON_MAGIC_WAND  -> Weapon.MAGIC_WAND;
             case WEAPON_RUSTY_SWORD -> Weapon.RUSTY_SWORD;
-            default                -> null;
+            default                 -> null;
         };
+    }
+
+    /** Maps an exact Item.Type name (e.g. WEAPON_RUSTY_SWORD) to its Weapon enum without suffix ambiguity. */
+    public static Weapon weaponForItemName(String itemTypeName) {
+        if (itemTypeName == null || itemTypeName.isBlank()) return null;
+        try {
+            return weaponFor(Item.Type.valueOf(itemTypeName.trim().toUpperCase(Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

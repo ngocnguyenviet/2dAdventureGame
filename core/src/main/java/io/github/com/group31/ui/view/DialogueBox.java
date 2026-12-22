@@ -4,105 +4,172 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
+import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
+import com.github.tommyettinger.textra.Styles;
 import com.github.tommyettinger.textra.TypingLabel;
 
 /**
- * NPC dialogue box with layout matching classic RPG design:
- * - Uses DialogBoxFaceset.png as the main dialog content frame (with faceset slot on left, dialogue on right).
- * - Leaves faceset slot empty if NPC has no faceset.
- * - Displays character name inside DialogInfo.png nameplate, placed directly above the dialog frame.
+ * Adaptive NPC dialogue box using DialogBoxFaceset.png as a compact 9-patch frame
+ * and expanding upward onto a clean speech panel when longer lines require more height.
+ * Preserves bottom-left faceset portrait framing and high-contrast dark ink typography.
  */
 public class DialogueBox extends Table implements Disposable {
 
+    // Virtual layout dimensions (320x180 UI viewport)
+    private static final float BOX_X = 10f;
+    private static final float BOX_Y = 4f;
+    private static final float BOX_WIDTH = 300f;
+    private static final float COMPACT_HEIGHT = 58f;
+    private static final float MAX_BOX_HEIGHT = 172f;
+
+    // DialogBoxFaceset.png = 300x58 px: portrait steel frame at (0, 9, 48, 49) top-down
+    private static final int   PATCH_LEFT   = 6;
+    private static final int   PATCH_RIGHT  = 6;
+    private static final int   PATCH_TOP    = 15;
+    private static final int   PATCH_BOTTOM = 8;
+
+    private static final float FACESET_COL_WIDTH = 50f;
+    private static final float FACESET_FRAME_X = 0f;
+    private static final int   FACESET_FRAME_Y = 9;
+    private static final int   FACESET_FRAME_W = 48;
+    private static final int   FACESET_FRAME_H = 49;
+
+    // Faceset slot dimensions (UI pixels)
     private static final float FACESET_W = 38f;
     private static final float FACESET_H = 38f;
 
+    // Pale interior margins
+    private static final float RIGHT_PAD_LEFT = 6f;
+    private static final float RIGHT_PAD_RIGHT = 8f;
+    private static final float COMPACT_PAD_TOP = 15f;
+    private static final float COMPACT_PAD_BOTTOM = 7f;
+    private static final float EXPANDED_PAD_TOP = 8f;
+    private static final float EXPANDED_PAD_BOTTOM = 8f;
+    private static final float NAME_PAD_BOTTOM = 1f;
+    private static final float TEXT_AREA_WIDTH = BOX_WIDTH - FACESET_COL_WIDTH - RIGHT_PAD_LEFT - RIGHT_PAD_RIGHT;
+
+    // Dark high-contrast ink colors for the pale (#f2eaf1) dialogue panel
+    private static final Color NAME_INK_COLOR = new Color(0.45f, 0.18f, 0.05f, 1f);
+    private static final Color BODY_INK_COLOR = new Color(0.16f, 0.12f, 0.10f, 1f);
+
     private final Skin skin;
     private final Texture dialogBgTexture;
+    private final Drawable compactBgDrawable;
+    private final Drawable expandedBgDrawable;
+    private final Styles.LabelStyle dialogueBodyStyle;
+    private boolean disposed = false;
 
+    private final Image    portraitFrameImage;
     private final Image    facesetImage;
+    private final Table    rightCol;
     private final Label    nameLabel;
     private Cell<TypingLabel> dialogueLabelCell;
     private TypingLabel    dialogueLabel;
 
     public DialogueBox(Skin skin) {
+        this(skin, null);
+    }
+
+    public DialogueBox(Skin skin, Drawable expandedSpeechBg) {
         super(skin);
         this.skin = skin;
 
-        // Load background texture
         dialogBgTexture = new Texture(Gdx.files.internal("ui/DialogBoxFaceset.png"));
         dialogBgTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
 
-        // Set background of DialogueBox to DialogBoxFaceset.png directly
-        setBackground(new TextureRegionDrawable(new TextureRegion(dialogBgTexture)));
+        NinePatch patch = new NinePatch(
+            new TextureRegion(dialogBgTexture),
+            PATCH_LEFT, PATCH_RIGHT, PATCH_TOP, PATCH_BOTTOM
+        );
+        this.compactBgDrawable = new NinePatchDrawable(patch);
+        this.expandedBgDrawable = expandedSpeechBg != null ? expandedSpeechBg : this.compactBgDrawable;
+        setBackground(this.compactBgDrawable);
 
-        // Name plate label: aligned inside the brown rectangle of DialogBoxFaceset.png
-        // Brown rectangle is x=3 to x=70 (width 67), y=48 to y=58 (height 10) in LibGDX layout
-        nameLabel = new Label("", skin, "tiny"); // Using tiny (size 8 font) to fit in 10px height
-        nameLabel.setColor(skin.getColor("sand") != null ? skin.getColor("sand") : Color.YELLOW);
-        nameLabel.setAlignment(Align.center);
+        pad(0);
 
-        // Faceset Image
+        // Left column: fixed 48x49 portrait frame + 38x38 faceset image
+        TextureRegion portraitFrameRegion = new TextureRegion(
+            dialogBgTexture, (int) FACESET_FRAME_X, FACESET_FRAME_Y, FACESET_FRAME_W, FACESET_FRAME_H
+        );
+        portraitFrameImage = new Image(new TextureRegionDrawable(portraitFrameRegion));
+        portraitFrameImage.setVisible(false);
+
         facesetImage = new Image();
         facesetImage.setScaling(com.badlogic.gdx.utils.Scaling.stretch);
 
+        Table facesetOverlay = new Table();
+        facesetOverlay.add(facesetImage).size(FACESET_W, FACESET_H).center();
+
+        Stack facesetStack = new Stack();
+        facesetStack.add(portraitFrameImage);
+        facesetStack.add(facesetOverlay);
+
         Table facesetContainer = new Table();
-        facesetContainer.add(facesetImage).size(FACESET_W, FACESET_H).center();
+        facesetContainer.align(Align.bottomLeft);
+        facesetContainer.add(facesetStack).size(FACESET_FRAME_W, FACESET_FRAME_H).bottom().left();
 
-        // Dialogue text area
-        Table rightCol = new Table();
+        // Right column: speaker name + wrapped typing text
+        rightCol = new Table();
         rightCol.align(Align.topLeft);
-        rightCol.pad(6f, 6f, 6f, 6f); // inner pad to prevent text touching borders
+        rightCol.pad(COMPACT_PAD_TOP, RIGHT_PAD_LEFT, COMPACT_PAD_BOTTOM, RIGHT_PAD_RIGHT);
 
-        dialogueLabel = new TypingLabel("", skin, "tiny");
+        // Local style copies keep shared skin colors/fonts untouched.
+        Label.LabelStyle nameStyle = new Label.LabelStyle(skin.get("small", Label.LabelStyle.class));
+        nameStyle.fontColor = new Color(NAME_INK_COLOR);
+
+        Styles.LabelStyle baseTinyTextra = skin.optional("tiny", Styles.LabelStyle.class);
+        if (baseTinyTextra != null) {
+            dialogueBodyStyle = new Styles.LabelStyle(baseTinyTextra);
+        } else {
+            dialogueBodyStyle = new Styles.LabelStyle(skin.get("tiny", Label.LabelStyle.class));
+        }
+        dialogueBodyStyle.fontColor = new Color(BODY_INK_COLOR);
+
+        nameLabel = new Label("", nameStyle);
+        rightCol.add(nameLabel).left().padBottom(NAME_PAD_BOTTOM).row();
+
+        dialogueLabel = new TypingLabel("", dialogueBodyStyle);
         dialogueLabel.setWrap(true);
         dialogueLabel.setAlignment(Align.topLeft);
-        dialogueLabelCell = rightCol.add(dialogueLabel).growX().left().top();
+        dialogueLabelCell = rightCol.add(dialogueLabel).width(TEXT_AREA_WIDTH).left().top();
 
-        // Construct layout inside DialogueBox
-        // Row 1: Name Label (spans both columns, aligned to the brown rectangle at top-left)
-        add(nameLabel).width(68f).height(10f).left().padLeft(4f).padTop(1f).fill().colspan(2).row();
+        add(facesetContainer).width(FACESET_COL_WIDTH).fillY().bottom().left();
+        add(rightCol).grow().left().top();
 
-        // Row 2: Faceset (left) and Dialogue text (right)
-        add(facesetContainer).width(50f).height(48f).left().bottom();
-        add(rightCol).width(250f).height(48f).left().top();
-
-        // Total layout size and positioning in 320x180 world coords
-        setSize(300f, 58f);
-        setPosition(10f, 4f);
+        setSize(BOX_WIDTH, COMPACT_HEIGHT);
+        setPosition(BOX_X, BOX_Y);
     }
 
     /**
-     * Show dialogue box with name, text, and faceset.
+     * Show dialogue with optional NPC faceset texture.
      */
     public void show(String npcName, String text, Texture facesetTexture) {
-        // Update name
-        // Update name with dynamic scaling if it exceeds the brown rectangle width
+        String safeName = npcName != null ? npcName : "";
+        String safeText = text != null ? text : "";
+
         nameLabel.setFontScale(1f);
-        nameLabel.setText(npcName != null ? npcName : "");
-        if (npcName == null || npcName.isBlank()) {
+        nameLabel.setText(safeName);
+        if (safeName.isBlank()) {
             nameLabel.setVisible(false);
         } else {
             nameLabel.setVisible(true);
             float prefWidth = nameLabel.getPrefWidth();
-            float maxWidth = 64f; // Fit inside the 68f cell with padding
-            if (prefWidth > maxWidth) {
-                float scale = maxWidth / prefWidth;
-                nameLabel.setFontScale(scale);
+            if (prefWidth > TEXT_AREA_WIDTH) {
+                nameLabel.setFontScale(TEXT_AREA_WIDTH / prefWidth);
             }
         }
 
-        // Update faceset
         if (facesetTexture != null) {
             facesetImage.setDrawable(new TextureRegionDrawable(new TextureRegion(facesetTexture)));
             facesetImage.setVisible(true);
@@ -111,17 +178,48 @@ public class DialogueBox extends Table implements Disposable {
             facesetImage.setVisible(false);
         }
 
-        // Reset label to trigger typing effect
-        dialogueLabel = new TypingLabel("{SPEED=0.5}" + text, skin, "tiny");
+        dialogueLabel = new TypingLabel("{SPEED=0.5}" + safeText, dialogueBodyStyle);
         dialogueLabel.setWrap(true);
         dialogueLabel.setAlignment(Align.topLeft);
 
+        // Measure full wrapped text height at the exact text column width before typing begins
+        dialogueLabel.setWidth(TEXT_AREA_WIDTH);
+        dialogueLabel.getWorkingLayout().setTargetWidth(TEXT_AREA_WIDTH);
+        dialogueLabel.getFont().regenerateLayout(dialogueLabel.getWorkingLayout());
+        float wrappedTextHeight = dialogueLabel.getWorkingLayout().getHeight();
+
         dialogueLabelCell.setActor(dialogueLabel);
 
+        // Grow upward only when full wrapped content exceeds compact 58px panel
+        float nameHeight = safeName.isBlank() ? 0f : nameLabel.getPrefHeight();
+        float compactNeeded = COMPACT_PAD_TOP + nameHeight + NAME_PAD_BOTTOM + wrappedTextHeight + COMPACT_PAD_BOTTOM;
+        boolean expanded = compactNeeded > COMPACT_HEIGHT;
+
+        float targetHeight;
+        if (!expanded) {
+            targetHeight = COMPACT_HEIGHT;
+            setBackground(compactBgDrawable);
+            portraitFrameImage.setVisible(false);
+            rightCol.pad(COMPACT_PAD_TOP, RIGHT_PAD_LEFT, COMPACT_PAD_BOTTOM, RIGHT_PAD_RIGHT);
+        } else {
+            float expandedNeeded = (float) Math.ceil(
+                EXPANDED_PAD_TOP + nameHeight + NAME_PAD_BOTTOM + wrappedTextHeight + EXPANDED_PAD_BOTTOM
+            );
+            targetHeight = Math.min(MAX_BOX_HEIGHT, Math.max(COMPACT_HEIGHT, expandedNeeded));
+            setBackground(expandedBgDrawable);
+            portraitFrameImage.setVisible(expandedBgDrawable != compactBgDrawable);
+            rightCol.pad(EXPANDED_PAD_TOP, RIGHT_PAD_LEFT, EXPANDED_PAD_BOTTOM, RIGHT_PAD_RIGHT);
+        }
+
+        // Anchor bottom-left at (BOX_X, BOX_Y) so taller panels expand upward
+        setSize(BOX_WIDTH, targetHeight);
+        setPosition(BOX_X, BOX_Y);
+
         invalidateHierarchy();
+        validate();
     }
 
-    /** Overload helper for missing faceset. */
+    /** Overload without faceset. */
     public void show(String npcName, String text) {
         show(npcName, text, null);
     }
@@ -138,6 +236,13 @@ public class DialogueBox extends Table implements Disposable {
 
     @Override
     public void dispose() {
+        if (disposed) {
+            return;
+        }
+        disposed = true;
+        setBackground((Drawable) null);
+        portraitFrameImage.setDrawable(null);
+        facesetImage.setDrawable(null);
         dialogBgTexture.dispose();
     }
 }

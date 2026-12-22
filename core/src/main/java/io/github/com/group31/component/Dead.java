@@ -10,9 +10,11 @@ public class Dead implements Component {
     public static final ComponentMapper<Dead> MAPPER = ComponentMapper.getFor(Dead.class);
 
     private float timer;
+    private boolean resolved;
 
     public Dead() {
         this.timer = 0f;
+        this.resolved = false;
     }
 
     public void incTimer(float deltaTime) {
@@ -21,5 +23,13 @@ public class Dead implements Component {
 
     public float getTimer() {
         return timer;
+    }
+
+    public boolean isResolved() {
+        return resolved;
+    }
+
+    public void markResolved() {
+        this.resolved = true;
     }
 }

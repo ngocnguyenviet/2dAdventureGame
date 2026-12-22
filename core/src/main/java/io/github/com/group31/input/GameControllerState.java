@@ -16,15 +16,15 @@ public class GameControllerState implements ControllerState {
 
     @Override
     public void keyDown(Command command) {
-        for (Entity entity : controllerEntities) {
-            Controller.MAPPER.get(entity).getPressedCommands().add(command);
+        for (int i = 0; i < controllerEntities.size(); i++) {
+            Controller.MAPPER.get(controllerEntities.get(i)).pressCommand(command);
         }
     }
 
     @Override
     public void keyUp(Command command) {
-        for (Entity entity : controllerEntities) {
-            Controller.MAPPER.get(entity).getReleasedCommands().add(command);
+        for (int i = 0; i < controllerEntities.size(); i++) {
+            Controller.MAPPER.get(controllerEntities.get(i)).releaseCommand(command);
         }
     }
 }

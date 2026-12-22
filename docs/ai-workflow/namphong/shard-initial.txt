@@ -1,0 +1,36 @@
+start
+PROOF t=10 map=VILLAGE stage=0 carried=0 allowed=false
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=25 map=VILLAGE stage=0 carried=1 allowed=true
+PROOF chief (34.5625,31.78125)
+PROOF t=42 map=VILLAGE stage=0 carried=1 allowed=true
+PROOF chief (34.5625,31.78125)
+PROOF t=60 map=VILLAGE stage=0 carried=1 allowed=true
+PROOF chief (34.5625,31.78125)
+noShard
+PROOF t=10 map=VILLAGE stage=10 carried=0 allowed=false
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=25 map=VILLAGE stage=11 carried=0 allowed=false
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=42 map=VILLAGE stage=11 carried=0 allowed=false
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=60 map=VILLAGE stage=11 carried=0 allowed=false
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+preOwned
+PROOF t=10 map=VILLAGE stage=10 carried=1 allowed=true
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=25 map=VILLAGE stage=11 carried=1 allowed=true
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=42 map=VILLAGE stage=11 carried=1 allowed=true
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)
+PROOF t=60 map=VILLAGE stage=11 carried=1 allowed=true
+PROOF shard (38.0625,38.979168)
+PROOF chief (34.5625,31.78125)

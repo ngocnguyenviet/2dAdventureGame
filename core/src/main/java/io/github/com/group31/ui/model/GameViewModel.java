@@ -5,7 +5,13 @@ import com.badlogic.gdx.math.Vector2;
 import io.github.com.group31.GdxGame;
 import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.audio.AudioService;
+import io.github.com.group31.combat.Weapon;
+import io.github.com.group31.component.CombatState;
+import io.github.com.group31.component.Inventory;
+import io.github.com.group31.component.Item;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class GameViewModel extends ViewModel {
@@ -17,15 +23,16 @@ public class GameViewModel extends ViewModel {
     public static final String XP_CHANGED = "xpChanged";
     public static final String LEVEL_CHANGED = "levelChanged";
     public static final String INVENTORY_CHANGED = "inventoryChanged";
-    public static final String DIALOGUE_CHANGED    = "dialogueChanged";
-    public static final String WEAPON_CHANGED      = "weaponChanged";
-    public static final String QUEST_CHANGED       = "questChanged";
-    public static final String MENU_TOGGLED        = "menuToggled";
+    public static final String DIALOGUE_CHANGED = "dialogueChanged";
+    public static final String WEAPON_CHANGED = "weaponChanged";
+    public static final String QUEST_CHANGED = "questChanged";
+    public static final String MENU_TOGGLED = "menuToggled";
     public static final String UNLOCKED_WEAPONS_CHANGED = "unlockedWeaponsChanged";
     public static final String SCARECROW_HITS_CHANGED = "scarecrowHitsChanged";
     public static final String USE_INVENTORY_ITEM = "useInventoryItem";
     public static final String SELECTED_ITEM_CHANGED = "selectedItemChanged";
-
+    public static final String SKIP_DIALOGUE_TYPING = "skipDialogueTyping";
+    public static final String TAB_CHANGED = "tabChanged";
 
     private final AudioService audioService;
     private int lifePoints;
@@ -56,24 +63,33 @@ public class GameViewModel extends ViewModel {
     private int sacredWaters;
     private int frozenHearts;
 
-
-    private io.github.com.group31.component.Item.Type selectedItemType = null;
+    private Item.Type selectedItemType = null;
+    private Item.Type itemToUse = null;
 
     private String[] activeDialogue = null;
-    private String   currentWeaponName = "Đấm";
+    private boolean dialogueTyping = false;
+    private String currentWeaponName = Weapon.FIST.displayName;
     private String[] activeQuest = new String[]{"", ""};
     private boolean menuOpen = false;
-    private java.util.List<String> unlockedWeapons = new java.util.ArrayList<>(java.util.List.of("FIST"));
-
+    private int currentTab = 0; // 0 = INVENTORY, 1 = QUEST, 2 = MAP
+    private List<String> unlockedWeapons = new ArrayList<>(List.of(Weapon.FIST.name()));
 
     public GameViewModel(GdxGame game) {
         super(game);
         this.audioService = game.getAudioService();
+        this.tmpVec2 = new Vector2();
+        resetState();
+    }
+
+    /**
+     * Resets all cached HUD and modal fields to fresh default values silently
+     * (without playing audio or firing stale events) before building a new view.
+     */
+    public void resetState() {
         this.lifePoints = 0;
         this.maxLife = 0;
         this.playerDamage = null;
         this.floatingText = null;
-        this.tmpVec2 = new Vector2();
         this.xp = 0f;
         this.xpToNextLevel = 100f;
         this.level = 1;
@@ -83,13 +99,32 @@ public class GameViewModel extends ViewModel {
         this.goldKeys = 0;
         this.silverKeys = 0;
         this.soothingHerbs = 0;
+        this.jungleMapKeys = 0;
+        this.silverCups = 0;
+        this.heartContainers = 0;
+        this.laurelLeaves = 0;
+        this.magicShards = 0;
+        this.frostOres = 0;
+        this.fishingRods = 0;
+        this.sacredWaters = 0;
+        this.frozenHearts = 0;
+        this.selectedItemType = null;
+        this.itemToUse = null;
+        this.activeDialogue = null;
+        this.dialogueTyping = false;
+        this.currentWeaponName = Weapon.FIST.displayName;
+        this.activeQuest = new String[]{"", ""};
+        this.menuOpen = false;
+        this.currentTab = 0;
+        this.unlockedWeapons = new ArrayList<>(List.of(Weapon.FIST.name()));
     }
 
     public void setMaxLife(int maxLife) {
         if (this.maxLife != maxLife) {
-            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, this.maxLife, maxLife);
+            int oldMax = this.maxLife;
+            this.maxLife = maxLife;
+            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, oldMax, maxLife);
         }
-        this.maxLife = maxLife;
     }
 
     public int getMaxLife() {
@@ -98,12 +133,13 @@ public class GameViewModel extends ViewModel {
 
     public void setLifePoints(int lifePoints) {
         if (this.lifePoints != lifePoints) {
-            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, this.lifePoints, lifePoints);
-            if (this.lifePoints != 0 && this.lifePoints < lifePoints) {
+            int oldLife = this.lifePoints;
+            this.lifePoints = lifePoints;
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, oldLife, lifePoints);
+            if (oldLife != 0 && oldLife < lifePoints && audioService != null) {
                 audioService.playSound(SoundAsset.LIFE_REG);
             }
         }
-        this.lifePoints = lifePoints;
     }
 
     public int getLifePoints() {
@@ -111,8 +147,33 @@ public class GameViewModel extends ViewModel {
     }
 
     public void updateLifeInfo(float maxLife, float life) {
-        setMaxLife((int) maxLife);
-        setLifePoints((int) life);
+        int newMax = (int) maxLife;
+        int newLife = (int) life;
+        boolean maxChanged = this.maxLife != newMax;
+        boolean lifeChanged = this.lifePoints != newLife;
+        setMaxLife(newMax);
+        setLifePoints(newLife);
+        if (maxChanged && !lifeChanged) {
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, -1, newLife);
+        }
+    }
+
+    /**
+     * Synchronizes life HUD state during load/restore/new-game without playing regen audio.
+     */
+    public void syncLifeInfo(float maxLife, float life) {
+        int newMax = (int) maxLife;
+        int newLife = (int) life;
+        int oldMax = this.maxLife;
+        int oldLife = this.lifePoints;
+        this.maxLife = newMax;
+        this.lifePoints = newLife;
+        if (oldMax != newMax) {
+            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, oldMax, newMax);
+        }
+        if (oldMax != newMax || oldLife != newLife) {
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, oldLife == newLife ? -1 : oldLife, newLife);
+        }
     }
 
     public void playerDamage(int amount, float x, float y) {
@@ -121,12 +182,6 @@ public class GameViewModel extends ViewModel {
         this.propertyChangeSupport.firePropertyChange(PLAYER_DAMAGE, null, this.playerDamage);
     }
 
-    /**
-     * Hiển thị chữ nổi bay tại vị trí game world (dùng cho +HP, tên item, v.v.)
-     * @param text  Nội dung chữ nổi (hỗ trợ markup của TypingLabel).
-     * @param x     Toạ độ X trong game world.
-     * @param y     Toạ độ Y trong game world.
-     */
     public void showFloatingText(String text, float x, float y) {
         Vector2 position = new Vector2(x, y);
         this.floatingText = Map.entry(position, text);
@@ -151,19 +206,16 @@ public class GameViewModel extends ViewModel {
     public int getSacredWaters() { return sacredWaters; }
     public int getFrozenHearts() { return frozenHearts; }
 
-
-    public io.github.com.group31.component.Item.Type getSelectedItemType() {
+    public Item.Type getSelectedItemType() {
         return selectedItemType;
     }
 
-    public void setSelectedItemType(io.github.com.group31.component.Item.Type type) {
+    public void setSelectedItemType(Item.Type type) {
         if (this.selectedItemType != type) {
             this.selectedItemType = type;
             this.propertyChangeSupport.firePropertyChange(SELECTED_ITEM_CHANGED, null, type);
         }
     }
-
-    private io.github.com.group31.component.Item.Type itemToUse = null;
 
     public void useInventoryItem() {
         if (this.selectedItemType != null) {
@@ -171,46 +223,74 @@ public class GameViewModel extends ViewModel {
         }
     }
 
-    public io.github.com.group31.component.Item.Type consumeItemToUse() {
-        io.github.com.group31.component.Item.Type type = this.itemToUse;
+    public Item.Type consumeItemToUse() {
+        Item.Type type = this.itemToUse;
         this.itemToUse = null;
         return type;
     }
 
-    /**
-     * Cập nhật số lượng item trong túi đồ và thông báo cho View.
-     */
-    
     public void updateInventory(int potions, int coins, int keys) {
-        updateInventory(potions, coins, keys, this.goldKeys, this.silverKeys, this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards);
+        updateInventory(potions, coins, keys, this.goldKeys, this.silverKeys, this.soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards);
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, this.soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards);
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys, this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards);
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys, int silverCups) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys, silverCups, this.heartContainers, this.laurelLeaves, this.magicShards);
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
-    
-    
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers, int laurelLeaves, int magicShards) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys, silverCups, heartContainers, laurelLeaves, magicShards, this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers, int laurelLeaves, int magicShards, int frostOres, int fishingRods, int sacredWaters, int frozenHearts) {
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards,
+                                int frostOres, int fishingRods, int sacredWaters, int frozenHearts) {
         this.potions = potions;
-        this.coins   = coins;
-        this.keys    = keys;
+        this.coins = coins;
+        this.keys = keys;
         this.goldKeys = goldKeys;
         this.silverKeys = silverKeys;
         this.soothingHerbs = soothingHerbs;
@@ -224,37 +304,34 @@ public class GameViewModel extends ViewModel {
         this.sacredWaters = sacredWaters;
         this.frozenHearts = frozenHearts;
         this.propertyChangeSupport.firePropertyChange(INVENTORY_CHANGED, null, new int[]{
-            this.potions, this.coins, this.keys, this.goldKeys, this.silverKeys, this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards, this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts
+            this.potions, this.coins, this.keys, this.goldKeys, this.silverKeys,
+            this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers,
+            this.laurelLeaves, this.magicShards, this.frostOres, this.fishingRods,
+            this.sacredWaters, this.frozenHearts
         });
     }
 
-    
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys, silverCups, heartContainers, this.laurelLeaves, this.magicShards);
-    }
-
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers, int laurelLeaves) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys, silverCups, heartContainers, laurelLeaves, this.magicShards);
-    }
-
-    public void updateInventory(io.github.com.group31.component.Inventory inventory) {
-        if (inventory == null) return;
+    public void updateInventory(Inventory inventory) {
+        if (inventory == null) {
+            updateInventory(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            return;
+        }
         updateInventory(
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.POTION_HEALTH),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.COIN),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.KEY),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.GOLD_KEY),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.SILVER_KEY),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.SOOTHING_HERB),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.JUNGLE_MAP_KEY),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.SILVER_CUP),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.HEART_CONTAINER),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.LAUREL_LEAF),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.MAGIC_SHARD),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.FROST_IRON_ORE),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.HEIRLOOM_FISHING_ROD),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.SACRED_SPRING_WATER),
-            inventory.getItemCount(io.github.com.group31.component.Item.Type.FROZEN_HEART)
+            inventory.getItemCount(Item.Type.POTION_HEALTH),
+            inventory.getItemCount(Item.Type.COIN),
+            inventory.getItemCount(Item.Type.KEY),
+            inventory.getItemCount(Item.Type.GOLD_KEY),
+            inventory.getItemCount(Item.Type.SILVER_KEY),
+            inventory.getItemCount(Item.Type.SOOTHING_HERB),
+            inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY),
+            inventory.getItemCount(Item.Type.SILVER_CUP),
+            inventory.getItemCount(Item.Type.HEART_CONTAINER),
+            inventory.getItemCount(Item.Type.LAUREL_LEAF),
+            inventory.getItemCount(Item.Type.MAGIC_SHARD),
+            inventory.getItemCount(Item.Type.FROST_IRON_ORE),
+            inventory.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD),
+            inventory.getItemCount(Item.Type.SACRED_SPRING_WATER),
+            inventory.getItemCount(Item.Type.FROZEN_HEART)
         );
     }
 
@@ -264,7 +341,9 @@ public class GameViewModel extends ViewModel {
 
     /** Called by LifeSystem when player life reaches 0. */
     public void onPlayerDead() {
-        Gdx.app.debug("GameViewModel", "onPlayerDead() called → firing PLAYER_DEAD event");
+        if (Gdx.app != null) {
+            Gdx.app.debug("GameViewModel", "onPlayerDead() called -> firing PLAYER_DEAD event");
+        }
         this.propertyChangeSupport.firePropertyChange(PLAYER_DEAD, false, true);
     }
 
@@ -299,8 +378,6 @@ public class GameViewModel extends ViewModel {
         game.getViewport().project(tmpVec2);
         return tmpVec2;
     }
-    public static final String SKIP_DIALOGUE_TYPING = "skipDialogueTyping";
-    private boolean dialogueTyping = false;
 
     public boolean isDialogueTyping() {
         return dialogueTyping;
@@ -318,12 +395,11 @@ public class GameViewModel extends ViewModel {
     public void showDialogue(String npcName, String line, String facesetPath) {
         setDialogueTyping(true);
         String[] prev = this.activeDialogue;
-        // activeDialogue[0] = npcName, [1] = line, [2] = facesetPath (có thể rỗng)
         this.activeDialogue = new String[]{npcName, line, facesetPath != null ? facesetPath : ""};
         this.propertyChangeSupport.firePropertyChange(DIALOGUE_CHANGED, prev, this.activeDialogue);
     }
 
-    /** Overload backward-compat — không có faceset. */
+    /** Overload backward-compat without faceset. */
     public void showDialogue(String npcName, String line) {
         showDialogue(npcName, line, null);
     }
@@ -340,13 +416,29 @@ public class GameViewModel extends ViewModel {
     }
 
     public void updateWeaponName(String name) {
+        String normalized = (name != null && !name.isBlank()) ? name : Weapon.FIST.displayName;
         String oldName = this.currentWeaponName;
-        this.currentWeaponName = name;
-        this.propertyChangeSupport.firePropertyChange(WEAPON_CHANGED, oldName, name);
+        this.currentWeaponName = normalized;
+        this.propertyChangeSupport.firePropertyChange(WEAPON_CHANGED, oldName, normalized);
     }
 
     public String getCurrentWeaponName() {
         return currentWeaponName;
+    }
+
+    public void updateCombatState(CombatState combatState) {
+        if (combatState == null || combatState.getUnlockedWeapons().isEmpty()) {
+            updateUnlockedWeapons(List.of(Weapon.FIST.name()));
+            updateWeaponName(Weapon.FIST.displayName);
+            return;
+        }
+        List<String> names = new ArrayList<>(combatState.getUnlockedWeapons().size());
+        for (Weapon weapon : combatState.getUnlockedWeapons()) {
+            names.add(weapon.name());
+        }
+        updateUnlockedWeapons(names);
+        Weapon equipped = combatState.getCurrentWeapon();
+        updateWeaponName(equipped != null ? equipped.displayName : Weapon.FIST.displayName);
     }
 
     public void updateQuestInfo(String title, String objective) {
@@ -363,17 +455,21 @@ public class GameViewModel extends ViewModel {
         boolean prev = this.menuOpen;
         this.menuOpen = !this.menuOpen;
         this.propertyChangeSupport.firePropertyChange(MENU_TOGGLED, prev, this.menuOpen);
-        if (this.menuOpen) {
+        if (this.menuOpen && audioService != null) {
             audioService.playSound(SoundAsset.PICKUP);
+        }
+    }
+
+    public void closeMenu() {
+        if (this.menuOpen) {
+            this.menuOpen = false;
+            this.propertyChangeSupport.firePropertyChange(MENU_TOGGLED, true, false);
         }
     }
 
     public boolean isMenuOpen() {
         return menuOpen;
     }
-
-    public static final String TAB_CHANGED = "tabChanged";
-    private int currentTab = 0; // 0 = INVENTORY, 1 = QUEST, 2 = MAP
 
     public int getCurrentTab() {
         return currentTab;
@@ -384,7 +480,9 @@ public class GameViewModel extends ViewModel {
         this.currentTab = (tab + 3) % 3;
         if (prev != this.currentTab) {
             this.propertyChangeSupport.firePropertyChange(TAB_CHANGED, prev, this.currentTab);
-            audioService.playSound(SoundAsset.PICKUP);
+            if (audioService != null) {
+                audioService.playSound(SoundAsset.PICKUP);
+            }
         }
     }
 
@@ -396,13 +494,16 @@ public class GameViewModel extends ViewModel {
         setCurrentTab(currentTab - 1);
     }
 
-    public void updateUnlockedWeapons(java.util.List<String> weapons) {
-        java.util.List<String> prev = this.unlockedWeapons;
-        this.unlockedWeapons = weapons;
-        this.propertyChangeSupport.firePropertyChange(UNLOCKED_WEAPONS_CHANGED, prev, weapons);
+    public void updateUnlockedWeapons(List<String> weapons) {
+        List<String> prev = this.unlockedWeapons;
+        List<String> next = (weapons == null || weapons.isEmpty())
+            ? new ArrayList<>(List.of(Weapon.FIST.name()))
+            : new ArrayList<>(weapons);
+        this.unlockedWeapons = next;
+        this.propertyChangeSupport.firePropertyChange(UNLOCKED_WEAPONS_CHANGED, prev, next);
     }
 
-    public java.util.List<String> getUnlockedWeapons() {
+    public List<String> getUnlockedWeapons() {
         return unlockedWeapons;
     }
 }

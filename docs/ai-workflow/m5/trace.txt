@@ -1,0 +1,56 @@
+QA music=0.55
+QA sound=0.85
+QA quest tab=1
+QA dialogue t=65 h=91.0 y=4.0
+QA dialogue t=70 h=91.0 y=4.0
+QA dialogue t=75 h=58.0 y=4.0
+QA portrait textures=56
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA DONE 700x700
+QA music=0.55
+QA sound=0.85
+QA quest tab=1
+QA dialogue t=65 h=91.0 y=4.0
+QA dialogue t=70 h=91.0 y=4.0
+QA dialogue t=75 h=58.0 y=4.0
+QA portrait textures=56
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA menu tex=53 listeners=0
+QA game tex=55 listeners=14
+QA DONE 1120x630

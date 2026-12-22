@@ -124,7 +124,6 @@
     <property name="respawnTime" type="float" value="60"/>
    </properties>
   </object>
-  <object id="115" gid="2494" x="609" y="96.3333" width="16" height="16"/>
  </objectgroup>
  <layer id="13" name="fore1" width="54" height="45">
   <data encoding="base64" compression="zlib">

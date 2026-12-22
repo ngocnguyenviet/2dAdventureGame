@@ -1,0 +1,18 @@
+start
+PROOF t=11 map=VILLAGE stage=0 drops=0 carried=0 allowed=false coins=0
+PROOF t=41 map=VILLAGE stage=0 drops=0 carried=0 allowed=false coins=0
+noShard
+PROOF t=11 map=VILLAGE stage=10 drops=0 carried=0 allowed=false coins=0
+PROOF t=41 map=VILLAGE stage=11 drops=1 carried=0 allowed=false coins=30
+PROOF t=58 map=VILLAGE stage=11 drops=1 carried=0 allowed=false coins=30
+PROOF pickup (35.8125,32.03125)
+PROOF t=74 map=VILLAGE stage=12 drops=0 carried=1 allowed=true coins=30
+PROOF t=99 map=ICEMAP1 stage=13 drops=0 carried=1 allowed=true coins=30
+PROOF t=126 map=ICEMAP1 stage=13 drops=0 carried=1 allowed=true coins=30
+preOwned
+PROOF t=11 map=VILLAGE stage=10 drops=0 carried=1 allowed=false coins=0
+PROOF t=41 map=VILLAGE stage=12 drops=0 carried=1 allowed=true coins=30
+PROOF t=58 map=VILLAGE stage=12 drops=0 carried=1 allowed=true coins=30
+PROOF t=74 map=VILLAGE stage=12 drops=0 carried=1 allowed=true coins=30
+PROOF t=99 map=ICEMAP1 stage=13 drops=0 carried=1 allowed=true coins=30
+PROOF t=126 map=ICEMAP1 stage=13 drops=0 carried=1 allowed=true coins=30

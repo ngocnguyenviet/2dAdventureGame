@@ -2,6 +2,7 @@ package io.github.com.group31.lwjgl3;
 
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application;
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3ApplicationConfiguration;
+import com.badlogic.gdx.backends.lwjgl3.Lwjgl3WindowAdapter;
 import io.github.com.group31.GdxGame;
 
 /**
@@ -14,7 +15,15 @@ public class Lwjgl3Launcher {
     }
 
     private static Lwjgl3Application createApplication() {
-        return new Lwjgl3Application(new GdxGame(), getDefaultConfiguration());
+        GdxGame game = new GdxGame();
+        Lwjgl3ApplicationConfiguration configuration = getDefaultConfiguration();
+        configuration.setWindowListener(new Lwjgl3WindowAdapter() {
+            @Override
+            public void focusLost() {
+                game.pause();
+            }
+        });
+        return new Lwjgl3Application(game, configuration);
     }
 
     private static Lwjgl3ApplicationConfiguration getDefaultConfiguration() {

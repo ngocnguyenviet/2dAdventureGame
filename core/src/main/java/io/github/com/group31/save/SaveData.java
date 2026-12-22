@@ -1,5 +1,9 @@
 package io.github.com.group31.save;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
 public class SaveData {
     public float playerX;
     public float playerY;
@@ -19,10 +23,15 @@ public class SaveData {
     public int playerHeartContainers;
     public int playerLaurelLeaves;
     public int playerMagicShards;
+    public int playerFrostOres;
+    public int playerFishingRods;
+    public int playerSacredWaters;
+    public int playerFrozenHearts;
     public int questStage;
-    public java.util.List<String> unlockedWeapons;
+    public int slimesDefeated;
+    public List<String> unlockedWeapons;
     public int currentWeaponIndex;
-    public java.util.Map<String, Long> respawnTimes = new java.util.HashMap<>();
+    public Map<String, Long> respawnTimes = new HashMap<>();
 
     // Ice World quest tracking fields
     public int frostOreCount;
@@ -30,7 +39,10 @@ public class SaveData {
     public boolean hasFrozenHeart;
     public boolean fishingRodSpawned;
 
+    public transient boolean hasValidPosition;
+    public transient boolean hasValidMap;
+
     public SaveData() {
-        // Default constructor for libGDX JSON
+        // Default constructor
     }
 }
