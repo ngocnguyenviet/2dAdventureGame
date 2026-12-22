@@ -85,7 +85,6 @@ public class GameView extends View<GameViewModel> implements Disposable {
     // Local label styles for pale panels (leaves shared skin styles/fonts untouched)
     private Label.LabelStyle panelTitleStyle;
     private Label.LabelStyle panelBodyStyle;
-    private Label.LabelStyle mapBodyStyle;
     private Label.LabelStyle noticeTextStyle;
 
     // Single reusable top-center notification banner (no jumping, no stacking, no texture leak)
@@ -128,13 +127,15 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private final Vector2 tmpHudPos = new Vector2();
     private final Vector2 tmpBadgeOut = new Vector2();
 
+    private final Engine engine;
     private final AssetService assetService;
     private final TypingAdapter dialogueTypingListener;
     private boolean disposed = false;
 
-    public GameView(Stage stage, Skin skin, GameViewModel viewModel, AssetService assetService) {
+    public GameView(Stage stage, Skin skin, GameViewModel viewModel, AssetService assetService, Engine engine) {
         super(stage, skin, viewModel);
         this.assetService = assetService;
+        this.engine = engine;
         this.dialogueTypingListener = new TypingAdapter() {
             @Override
             public void end() {
@@ -294,8 +295,6 @@ public class GameView extends View<GameViewModel> implements Disposable {
         panelTitleStyle.fontColor = new Color(PANEL_TITLE_COLOR);
         panelBodyStyle = new Label.LabelStyle(skin.get("tiny", Label.LabelStyle.class));
         panelBodyStyle.fontColor = new Color(PANEL_TEXT_COLOR);
-        mapBodyStyle = new Label.LabelStyle(skin.get("small", Label.LabelStyle.class));
-        mapBodyStyle.fontColor = new Color(PANEL_TEXT_COLOR);
         noticeTextStyle = new Label.LabelStyle(skin.get("tiny", Label.LabelStyle.class));
         noticeTextStyle.fontColor = new Color(NOTICE_DEFAULT_COLOR);
 
@@ -714,11 +713,7 @@ public class GameView extends View<GameViewModel> implements Disposable {
     }
 
     private Table buildMapContent() {
-        Table content = new Table();
-        content.align(Align.center);
-        Label label = new Label("Map (Locked)", mapBodyStyle);
-        content.add(label);
-        return content;
+        return new MapOverview(engine, panelTitleStyle, panelBodyStyle);
     }
 
     private void updateWeaponLabel(String weaponName) {
@@ -1161,7 +1156,6 @@ public class GameView extends View<GameViewModel> implements Disposable {
         frozenHeartRegion = null;
         panelTitleStyle = null;
         panelBodyStyle = null;
-        mapBodyStyle = null;
         bottomLeft = null;
         hudPanel = null;
         if (slotTexture != null) {

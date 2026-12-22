@@ -132,7 +132,16 @@ public final class MovementAndDashRegressionCheck {
             h.keyUp(Input.Keys.D);
             h.step(DT_60);
 
-            // I + TAB overlapping aliases toggle menu once
+            h.tap(Input.Keys.TAB, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab opens the map");
+            h.tap(Input.Keys.I, DT_60);
+            check(h.viewModel.getCurrentTab() == 0, "I selects inventory from the map");
+            h.tap(Input.Keys.TAB, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab returns to the map");
+            h.tap(Input.Keys.TAB, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Second Tab closes the map");
+
+            // Simultaneous shortcuts open only one panel.
             h.keyDown(Input.Keys.I);
             h.keyDown(Input.Keys.TAB);
             h.step(DT_60);
@@ -142,7 +151,9 @@ public final class MovementAndDashRegressionCheck {
             check(h.viewModel.isMenuOpen(), "Releasing I while TAB held keeps menu open");
             h.keyUp(Input.Keys.TAB);
             h.tap(Input.Keys.TAB, DT_60);
-            check(!h.viewModel.isMenuOpen(), "Next TAB closes menu");
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab selects map from inventory");
+            h.tap(Input.Keys.ESCAPE, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Escape closes the map");
 
             // Escape in gameplay still opens MenuScreen
             h.tap(Input.Keys.ESCAPE, DT_60);

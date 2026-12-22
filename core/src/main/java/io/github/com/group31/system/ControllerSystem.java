@@ -182,7 +182,9 @@ public class ControllerSystem extends IteratingSystem {
             stopLocomotion(entity, false);
             for (int i = 0; i < pressed.size(); i++) {
                 Command command = pressed.get(i);
-                if (command == Command.TOGGLE_MENU || command == Command.CANCEL) {
+                if (command == Command.TOGGLE_MENU && viewModel.getCurrentTab() != 2) {
+                    viewModel.setCurrentTab(2);
+                } else if (command == Command.TOGGLE_MENU || command == Command.CANCEL) {
                     viewModel.toggleMenu();
                     onModalBoundary(entity, controller);
                     wasInModal = false;
@@ -258,6 +260,7 @@ public class ControllerSystem extends IteratingSystem {
                 case DASH          -> startDash(entity);
                 case SWITCH_WEAPON -> switchWeapon(entity);
                 case TOGGLE_MENU   -> {
+                    viewModel.setCurrentTab(2);
                     viewModel.toggleMenu();
                     if (viewModel.isMenuOpen()) {
                         onModalBoundary(entity, controller);

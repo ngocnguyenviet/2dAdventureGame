@@ -130,8 +130,6 @@
  </tile>
  <tile id="10" type="Object">
   <properties>
-   <property name="animation" value="IDLE"/>
-   <property name="animationSpeed" type="float" value="1"/>
    <property name="bodyType" value="StaticBody"/>
   </properties>
   <image source="objects/old_man.png" width="32" height="32"/>
@@ -143,8 +141,6 @@
  </tile>
  <tile id="11" type="Object">
   <properties>
-   <property name="animation" value="IDLE"/>
-   <property name="animationSpeed" type="float" value="1"/>
    <property name="bodyType" value="StaticBody"/>
   </properties>
   <image source="objects/villager.png" width="32" height="32"/>
@@ -156,8 +152,6 @@
  </tile>
  <tile id="12" type="Object">
   <properties>
-   <property name="animation" value="IDLE"/>
-   <property name="animationSpeed" type="float" value="1"/>
    <property name="bodyType" value="StaticBody"/>
   </properties>
   <image source="objects/woman.png" width="32" height="32"/>
@@ -169,8 +163,6 @@
  </tile>
  <tile id="13" type="Object">
   <properties>
-   <property name="animation" value="IDLE"/>
-   <property name="animationSpeed" type="float" value="1"/>
    <property name="bodyType" value="StaticBody"/>
   </properties>
   <image source="objects/monk.png" width="32" height="32"/>

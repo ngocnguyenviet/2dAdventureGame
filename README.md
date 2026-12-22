@@ -80,6 +80,8 @@ Use E to collect a weapon and V to equip it. Space swings a blade, fires an arro
 
 ## 🎮 Controls
 
+Press Tab to see the current area and your region in the journey. The red diamond marks your position. Hover over a turquoise NPC or a gold exit to see the name or destination. Some exits require quest progress.
+
 | Action | Key |
 |---|---|
 | **Move Up / Down / Left / Right** | `W` / `S` / `A` / `D` (or Arrow Keys) |
@@ -89,7 +91,8 @@ Use E to collect a weapon and V to equip it. Space swings a blade, fires an arro
 | **Enter a portal** | Walk into the marked area |
 | **Use Health Potion** | `H` |
 | **Switch Weapon** | `V` |
-| **Toggle Menu / Open Inventory** | `TAB` / `I` |
+| **Open or close the area map** | `Tab` |
+| **Open inventory** | `I` |
 | **Open Quest Log** | `Q` |
 | **Pause / Return to Menu** | `ESCAPE` |
 

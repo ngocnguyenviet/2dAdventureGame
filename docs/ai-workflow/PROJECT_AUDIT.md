@@ -1,5 +1,9 @@
 # Mystic Tutorial baseline · 2026-12-22
 
+## Idle and map follow-up · 78fd373
+
+Monk has a static body but the indexed atlas idle alternates the correct 32×32 pose with a different 16×16 drawing. Old Man, villager and woman use the same four down frames for idle and walk. Compared the decoded pixels with the Tiled images and confirmed that each Tiled pose is frame zero. The Forest Spirit has an intentional single-pixel hover. GameView renders the placeholder Map (Locked) and Tab toggles the last selected page.
+
 ## NamPhong weapon and dungeon audit at a968523
 
 The initial room had two enemies at the same position. The existing dungeon contained all four towers and the guardian with a Laurel Leaf drop but no treasure or conclusion. E1 now records the conclusion within native stage 20.

@@ -3177,13 +3177,13 @@ magic_shard/magic_shard
   orig: 16, 16
   offset: 0, 0
   index: -1
-monk/idle_down
+monk/portrait
   rotate: false
   xy: 310, 98
   size: 16, 16
   orig: 16, 16
   offset: 0, 0
-  index: 1
+  index: -1
 old_man/idle_right
   rotate: false
   xy: 38, 478

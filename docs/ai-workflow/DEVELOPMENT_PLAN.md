@@ -1,5 +1,9 @@
 # Development plan
 
+## NPC and map follow-up · P2 · after W1-R
+
+Codex High under the quota handoff. Use the four original village tiles as static poses and split the alternate monk art out of the idle sequence. Connect Tab to the map panel using existing keyboard and modal handling. Render the current Tiled terrain with a regional index, character and exit markers. Reuse the batch and release the cached framebuffer on map replacement or disposal. Check the pose during conversation, transitions across all 12 maps, markers near the edges, mouse hover, movement and I/Q/Tab/Escape navigation. Run build, test, distribution and isolated packaged gameplay. Risks include shifted markers, stale terrain and viewport changes.
+
 ## NamPhong integration · current plan
 
 The quota fallback took effect during N3I. The remaining implementation tasks N3I, E1, W1 and their revisions now belong to Codex GPT-6.3 Astra High or Extra High under Orca, with separate Codex review passes. After a new terminal timed out during hook review these passes ran in the active session. All prerequisites and acceptance criteria remain in force. This ownership supersedes the historical Neon assignments below.

@@ -1,5 +1,9 @@
 # Mystic Tutorial art direction
 
+## Area overview
+
+Keep the original 16-pixel terrain grid and north-up orientation. Fit the whole area into the existing parchment panel. Use a red diamond with a white center for the player, a solid turquoise square for story NPCs and a gold ring for exits. Show the area name and highlight the current region. Keep feet planted on village NPCs and retain the Forest Spirit's subtle hovering pose.
+
 Use the current ice map as the visual reference. Orthogonal top-down movement, front-facing façades, compact dark outlines, pale blue ice, lilac snow, orange roofs and peach paths. Keep the green hood and the player's feet anchored to their current body. Preserve the silhouettes, hit boxes, map tiles and sprite timings. Short animations use indexed nearest-filtered regions. Match existing per-state frame bounds, padding and origin before considering any new art.
 
 ## Main menu

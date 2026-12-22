@@ -178,7 +178,7 @@ public class GameScreen extends ScreenAdapter {
         resetInputAndModalState(true);
         this.viewModel.resetState();
 
-        gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService());
+        gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService(), engine);
         this.stage.addActor(gameView);
         this.viewModel.onPropertyChange(GameViewModel.PLAYER_DEAD, Boolean.class, isDead -> {
             if (Boolean.TRUE.equals(isDead) && this.active && sessionId == this.screenSessionId) {

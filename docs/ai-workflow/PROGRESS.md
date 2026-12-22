@@ -1,5 +1,9 @@
 # Orca progress
 
+## NPC idle and map follow-up · 2026-12-23
+
+Codex High under the existing quota handoff. task_3ad05d9954bc REVIEW on NamPhong 78fd373. task_c8b7bb4a9eeb IN_PROGRESS for separate review. Confirm stationary village NPCs, tab shortcuts and all twelve area previews.
+
 ## Current outcome · NamPhong · 2026-12-23
 
 All NamPhong milestones through W1-R are APPROVED. Code at 92fbb85, based on f9116a8 with the approved main integration. [Review evidence](REVIEW_LOG.md) and [weapon preview](namphong/w1/motion.gif). The earlier cleanup was published at d3d6087 on improve-libgdx-game. NamPhong remains local. No pending implementation gate. Suggested follow-up is a manual balance and audio pass on the target machines. Earlier assignments and partial results below are retained for traceability.

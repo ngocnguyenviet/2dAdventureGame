@@ -1,5 +1,9 @@
 # Runtime art manifest
 
+## NPC and area map follow-up
+
+The single 32×32 images in assets/maps/objects/monk.png, old_man.png, villager.png and woman.png are the original grounded poses for objects.tsx tiles 13, 10, 11 and 12. The separate 16×16 drawing is preserved in assets_raw/objects/monk/portrait.png with region monk/portrait in assets/graphics/objects.atlas. The atlas page pixels are unchanged. The area preview renders the current TMX terrain at up to 768 pixels per side on demand. Pin shapes use the renderer's existing white pixel.
+
 ## E1 dungeon
 
 Reuse assets/maps/Dungeon_Tileset.tsx local tiles 84 and 104 (16×16 closed and open), guardian_cache in dungeon_map3.tmx. Use assets/graphics/objects.atlas laurel_leaf/laurel_leaf (16×16, one frame) for the existing boss drop and Continue recovery. [In-game chest](namphong/e1/treasure.png).

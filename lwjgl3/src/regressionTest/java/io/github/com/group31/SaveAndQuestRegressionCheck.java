@@ -1147,6 +1147,7 @@ public final class SaveAndQuestRegressionCheck {
     private static void testRealVillageMapAndMagicShardFlow() throws Exception {
         // 1. Inspect actual authored assets/maps/objects.tsx and assets/maps/village.tmx
         Document objectsDoc = parseResourceXml("maps/objects.tsx");
+        int stationaryNpcs = 0;
         int magicShardLocalId = -1;
         int herbLocalId = -1;
         int slimeLocalId = -1;
@@ -1167,10 +1168,22 @@ public final class SaveAndQuestRegressionCheck {
                 if ("npcName".equals(name) && "tho_san".equals(val)) hunterLocalId = id;
             }
             NodeList imgs = tile.getElementsByTagName("image");
+            if (id >= 10 && id <= 13) {
+                // These four NPCs use their planted 32px Tiled poses. Their atlas idles included walk frames.
+                Element image = (Element) imgs.item(0);
+                check("32".equals(image.getAttribute("width")) && "32".equals(image.getAttribute("height")),
+                    "Village NPC keeps the original frame size " + id);
+                for (int j = 0; j < props.getLength(); j++) {
+                    check(!"animation".equals(((Element) props.item(j)).getAttribute("name")),
+                        "Stationary village NPC does not cycle walk frames " + id);
+                }
+                stationaryNpcs++;
+            }
             if (imgs.getLength() > 0 && ((Element) imgs.item(0)).getAttribute("source").endsWith("slime.png")) {
                 slimeLocalId = id;
             }
         }
+        check(stationaryNpcs == 4, "Four stationary village NPC tiles");
         check(magicShardLocalId == 40, "objects.tsx retains MAGIC_SHARD at local tile 40");
 
         Document villageDoc = parseResourceXml("maps/village.tmx");
