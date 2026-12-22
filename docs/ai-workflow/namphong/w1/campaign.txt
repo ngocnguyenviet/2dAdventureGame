@@ -1,0 +1,283 @@
+NamPhong 92fbb85. One new temporary save shared across the four scripted Linux runs.
+
+OasisQA
+QA 10 VILLAGE (34.0,35.458313) quest=0 part=0 herbs=0 heals=0 pass=0 tex=67
+QA 20 VILLAGE (33.8,31.8) quest=1 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 30 VILLAGE (33.8,31.8) quest=1 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 40 VILLAGE (33.8,31.8) quest=1 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 50 VILLAGE (29.6,13.1) quest=1 part=0 herbs=2 heals=0 pass=0 tex=68
+QA 60 VILLAGE (52.5,8.8) quest=1 part=0 herbs=4 heals=0 pass=0 tex=68
+QA 70 VILLAGE (51.7,37.0) quest=1 part=0 herbs=5 heals=0 pass=0 tex=68
+QA 80 VILLAGE (33.8,31.8) quest=1 part=0 herbs=5 heals=0 pass=0 tex=68
+QA 90 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 100 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 110 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 120 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 130 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 140 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 150 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 157 VILLAGE (33.8,31.8) quest=2 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 170 VILLAGE (46.08776,5.1644974) quest=2 part=0 herbs=0 heals=0 pass=0 tex=67
+QA 180 VILLAGE (46.101234,5.0994406) quest=4 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 190 VILLAGE (46.101234,5.099408) quest=4 part=0 herbs=0 heals=0 pass=0 tex=68
+QA 200 VILLAGE (46.101234,5.099408) quest=5 part=0 herbs=0 heals=2 pass=0 tex=68
+QA 210 VILLAGE (46.101234,5.099408) quest=5 part=0 herbs=0 heals=2 pass=0 tex=68
+QA 220 VILLAGE (45.1625,5.75625) quest=5 part=0 herbs=0 heals=2 pass=0 tex=68
+QA 230 VILLAGE (45.1625,5.75625) quest=6 part=0 herbs=0 heals=2 pass=0 tex=68
+QA 240 VILLAGE (46.75875,5.45625) quest=6 part=0 herbs=0 heals=2 pass=1 tex=68
+QA 250 VILLAGE (17.6,0.15) quest=6 part=0 herbs=0 heals=2 pass=1 tex=68
+QA 260 VILLAGE (47.18331,36.85) quest=6 part=0 herbs=0 heals=2 pass=1 tex=68
+QA 270 VILLAGE (47.18331,36.85) quest=6 part=1 herbs=0 heals=2 pass=1 tex=69
+QA 280 VILLAGE (47.18331,36.85) quest=6 part=1 herbs=0 heals=2 pass=1 tex=69
+QA 290 VILLAGE (30.1,30.9) quest=6 part=1 herbs=0 heals=2 pass=1 tex=69
+QA 300 VILLAGE_HOUSE (6.0,3.0) quest=6 part=2 herbs=0 heals=2 pass=1 tex=68
+QA 310 VILLAGE_HOUSE (4.3,5.2) quest=6 part=3 herbs=0 heals=2 pass=1 tex=69
+QA 320 VILLAGE_HOUSE (4.3,5.2) quest=6 part=3 herbs=0 heals=2 pass=1 tex=69
+QA 330 VILLAGE_HOUSE (4.3,5.2) quest=6 part=3 herbs=0 heals=2 pass=1 tex=69
+QA 350 VILLAGE_HOUSE (4.3,5.2) quest=6 part=3 herbs=0 heals=1 pass=1 tex=66
+QA 370 VILLAGE_HOUSE (4.3,5.2) quest=6 part=3 herbs=0 heals=2 pass=1 tex=66
+QA 380 VILLAGE_HOUSE (6.29,5.05) quest=6 part=4 herbs=0 heals=2 pass=1 tex=66
+QA 390 VILLAGE_HOUSE (5.1,0.1) quest=6 part=4 herbs=0 heals=2 pass=1 tex=66
+QA 400 VILLAGE (32.5,31.0) quest=6 part=4 herbs=0 heals=2 pass=1 tex=67
+QA 410 VILLAGE (32.5,31.0) quest=6 part=4 herbs=0 heals=2 pass=1 tex=67
+QA 420 VILLAGE (32.5,31.0) quest=6 part=4 herbs=0 heals=2 pass=1 tex=67
+QA 430 VILLAGE (47.18331,36.85) quest=6 part=5 herbs=0 heals=2 pass=1 tex=68
+QA 433 VILLAGE (47.18331,36.85) quest=6 part=5 herbs=0 heals=2 pass=1 tex=68
+QA 440 VILLAGE (47.18331,36.85) quest=6 part=5 herbs=0 heals=2 pass=1 tex=68
+QA 450 VILLAGE (47.18331,36.85) quest=6 part=5 herbs=0 heals=2 pass=1 tex=68
+QA 460 JUNGLEMAP1 (6.668464,12.990725) quest=7 part=5 herbs=0 heals=2 pass=1 tex=62
+QA 470 JUNGLEMAP1 (6.668464,12.990725) quest=7 part=5 herbs=0 heals=2 pass=1 tex=62
+Saved mapName=JUNGLEMAP1, questStage=7, playerCoins=0, playerLaurelLeaves=0, dungeonProgress=0, unlockedWeapons=['FIST', 'RUSTY_SWORD']
+
+N3FDesktopWalkthrough
+[frame=0049 step=00] MenuScreen loaded -> entering GameScreen from synthetic stage-6 save
+[frame=0055 step=01] PASS: Continued from village save
+[frame=0066 step=02] PASS: Crossing south portal into JUNGLEMAP1 advances Stage 6 -> 7
+[frame=0079 step=04] PASS: Jungle 1 Stone Table opens readable dialogue: Trial of Courage: Three coins glint in this grove, yet two are traps.
+[frame=0102 step=07] PASS: Talking to Forest Spirit advances Stage 7 -> 8
+[frame=0102 step=07] PASS: Forest Spirit speaker label clean: Hold, traveler. I sense the village plague on you. The cure lies inside the sealed cave.
+[frame=0135 step=09] PASS: Q opens Quest Journal tab
+[frame=0140 step=10] PASS: 0 money coins alone fail the Silver Coin trial
+[frame=0147 step=11] PASS: coin1 spawned 2 live trap bombs
+[frame=0218 step=12] PASS: coin1 bombs detonated and cleaned up
+[frame=0218 step=12] PASS: coin1 bomb damage is recoverable (hp=12.141665)
+[frame=0230 step=14] PASS: coin2 spawned 3 ambush slimes (found=3)
+[frame=0240 step=16] PASS: coin3 gave 1 SILVER_COIN and preserved 0 unrelated COIN
+[frame=0251 step=17] PASS: Arrived on JUNGLEMAP2 keeping Silver Coin and 0 unrelated coins
+[frame=0261 step=19] PASS: Unsolved cup body disabled
+[frame=0261 step=19] PASS: Hidden Silver Cup CANNOT be claimed via E before solving scarecrows
+[frame=0282 step=191] PASS: Confirmed Rusty Sword equipped
+[frame=0282 step=191] PASS: Single melee swing incremented scarecrow_1 by exactly 1 (no double strike)
+[frame=0303 step=192] PASS: First strike on scarecrow_2 -> 1/2
+[frame=0324 step=193] PASS: Second strike on scarecrow_2 -> 2/2
+[frame=0338 step=20] MenuScreen after Escape -> Continue (partial scarecrow reload)
+[frame=0344 step=21] PASS: Partial scarecrow counters (1/1, 2/2, 0/3) persisted across Escape -> Continue reload
+[frame=0365 step=22] PASS: Scarecrow_3 hit #1 registered exact count
+[frame=0386 step=22] PASS: Scarecrow_3 hit #2 registered exact count
+[frame=0407 step=22] PASS: Scarecrow_3 hit #3 registered exact count
+[frame=0407 step=22] PASS: Scarecrow puzzle solved on 1/2/3!
+[frame=0414 step=24] PASS: Solved scarecrows revealed Silver Cup in the center clearing
+[frame=0421 step=25] MenuScreen after Escape -> Continue (solved unclaimed cup reload)
+[frame=0427 step=26] PASS: Solved-but-unclaimed Silver Cup survived Escape -> Continue reload
+[frame=0437 step=28] PASS: Picked up revealed Silver Cup via E
+[frame=0448 step=29] PASS: Arrived on JUNGLEMAP3 carrying Silver Coin and Silver Cup
+[frame=0460 step=31] PASS: Jungle 3 chest3 trap dealt recoverable damage (hp=18.049997)
+[frame=0472 step=33] PASS: chest2 spawned all 4 skulls inside map bounds (found=4)
+[frame=0472 step=33] PASS: Spawned skull inside map bounds at (20.069572,10.431604)
+[frame=0472 step=33] PASS: Spawned skull inside map bounds at (23.960981,8.94878)
+[frame=0472 step=33] PASS: Spawned skull inside map bounds at (16.30911,10.12934)
+[frame=0472 step=33] PASS: Spawned skull inside map bounds at (19.584831,7.615219)
+[frame=0482 step=35] PASS: chest1 granted Silver Key (3/3 relics)
+[frame=0487 step=36] PASS: I opens Inventory tab
+[frame=0498 step=37] PASS: Revisit JUNGLEMAP2 has no duplicate Silver Cup
+[frame=0509 step=38] PASS: Revisit JUNGLEMAP1 has no duplicate coin3
+[frame=0520 step=40] PASS: Forest Spirit hand-in advanced Stage 8 -> 9
+[frame=0520 step=40] PASS: Hand-in consumed 1 of each silver relic and preserved 0 unrelated coins
+[frame=0557 step=415] PASS: Unclaimed Golden Key after regular save/continue
+[frame=0557 step=415] PASS: Exactly one Golden Key restored at Spirit
+[frame=0557 step=415] PASS: Physical Golden Key spawned beside Forest Spirit
+[frame=0566 step=42] PASS: Picked up Golden Key -> Stage 10
+[frame=0577 step=43] PASS: Returned north to VILLAGE at Stage 10 with Golden Key
+[frame=0577 step=43] PASS: Found Village Chief on VILLAGE
+[frame=0588 step=45] PASS: Chief report advanced Stage 10 -> 11 with +30 coins (total 45)
+[frame=0609 step=455] PASS: Chief spawned physical Magic Shard
+[frame=0618 step=46] PASS: Magic Shard pickup advanced Stage 11 -> 12
+[frame=0629 step=47] PASS: Entered ICEMAP1 through north gate at Stage 13 with Gold Key, Magic Shard, and 30 coins
+[frame=0629 step=47] MAIN WALKTHROUGH COMPLETE!
+Saved mapName=ICEMAP1, questStage=13, playerCoins=30, playerLaurelLeaves=0, dungeonProgress=0, unlockedWeapons=['FIST', 'RUSTY_SWORD']
+
+IceQA
+[frame=0049 step=00] Continue at step 0
+[frame=0058 step=00] ICEMAP1 stage=13 pos=(25.5,2.104145) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0058 step=00] TARGET 17.114563 7.677062
+[frame=0069 step=01] ICEMAP1 stage=13 pos=(16.144564,6.167062) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0098 step=02] ICEMAP1 stage=13 pos=(16.144564,6.167062) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0098 step=02] TARGET 18.552063 5.914562
+[frame=0109 step=03] ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0120 step=04] ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0131 step=05] ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0142 step=06] ICEMAP2 stage=13 pos=(26.15625,2.75) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0153 step=07] ICEMAP3 stage=13 pos=(15.6,1.0842113) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0164 step=08] ICEMAP3 stage=13 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0164 step=08] TARGET 2.75 14.59375
+[frame=0175 step=09] ICEMAP3 stage=13 pos=(1.78,13.87375) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0175 step=09] TARGET 21.5795 13.7745
+[frame=0186 step=10] ICEMAP3 stage=13 pos=(20.608477,12.449011) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0215 step=11] ICEMAP3 stage=14 pos=(20.605755,12.449188) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0215 step=11] TARGET 5.741625 7.7285624
+[frame=0226 step=12] ICEMAP3 stage=14 pos=(4.7716246,7.008562) ores=2 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0237 step=13] Continue at step 13
+[frame=0246 step=13] ICEMAP3 stage=14 pos=(4.7716246,7.008562) ores=2 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0246 step=13] TARGET 5.5480876 1.8578758
+[frame=0257 step=14] ICEMAP3 stage=14 pos=(4.578088,1.1378758) ores=3 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0257 step=14] TARGET 11.644563 11.760563
+[frame=0268 step=15] ICEMAP3 stage=14 pos=(10.674562,11.040563) ores=4 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0268 step=15] TARGET 20.708563 11.696062
+[frame=0279 step=16] ICEMAP3 stage=15 pos=(19.738564,10.976062) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0290 step=17] ICEMAP2 stage=15 pos=(16.4375,15.71875) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0290 step=17] TARGET 13.515375 7.581312
+[frame=0301 step=18] ICEMAP2 stage=15 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0330 step=19] ICEMAP2 stage=16 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0341 step=20] Continue at step 20
+[frame=0350 step=20] ICEMAP2 stage=16 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0350 step=20] TARGET 20.140375 10.956312
+[frame=0361 step=21] ICEMAP2 stage=17 pos=(19.170376,10.236312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0361 step=21] TARGET 13.515375 7.581312
+[frame=0372 step=22] ICEMAP2 stage=17 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0401 step=23] ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0412 step=24] ICEMAP1 stage=18 pos=(26.327065,17.958334) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0423 step=25] ICEMAP2 stage=18 pos=(26.15625,2.75) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0423 step=25] TARGET 12.577875 7.768812
+[frame=0434 step=26] ICEMAP2 stage=18 pos=(11.607875,7.048812) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0434 step=26] TARGET 13.515375 7.581312
+[frame=0445 step=27] ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0474 step=28] ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0474 step=28] TARGET 11.827875 9.406312
+[frame=0485 step=29] ICEMAP2 stage=18 pos=(10.857875,8.686312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0496 step=30] ICEMAP2 stage=18 pos=(10.857875,8.686312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0507 step=31] ICEMAP1 stage=18 pos=(26.327065,17.958334) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0515 step=32] ICEMAP1 stage=18 pos=(11.63,5.1105633) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0515 step=32] SPRITE hp=20.0 location=(12.051148,2.261167)
+[frame=0567 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0567 step=32] SPRITE hp=17.6 location=(12.075646,3.3008811)
+[frame=0619 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0619 step=32] SPRITE hp=15.273328 location=(12.10012,4.340575)
+[frame=0671 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0671 step=32] SPRITE hp=12.946662 location=(12.101829,4.4131756)
+[frame=0723 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0723 step=32] SPRITE hp=10.619998 location=(12.101829,4.4131756)
+[frame=0775 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0775 step=32] SPRITE hp=8.293328 location=(12.101829,4.4131756)
+[frame=0827 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0827 step=32] SPRITE hp=5.966665 location=(12.101829,4.4131756)
+[frame=0879 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0879 step=32] SPRITE hp=3.639999 location=(12.101829,4.4131756)
+[frame=0931 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0931 step=32] SPRITE hp=1.313331 location=(12.101829,4.4131756)
+[frame=0983 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0983 step=32] SPRITE hp=0.0 location=(12.101829,4.4131756)
+[frame=1035 step=32] ICEMAP1 stage=18 pos=(11.63,5.110002) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1046 step=33] Continue at step 33
+[frame=1055 step=33] ICEMAP1 stage=18 pos=(11.63,5.110001) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1055 step=33] TARGET 12.8125 3.5
+[frame=1066 step=34] ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1077 step=35] ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1088 step=36] ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1099 step=37] ICEMAP2 stage=19 pos=(26.15625,2.75) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1110 step=38] ICEMAP3 stage=19 pos=(15.6,1.0842113) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1110 step=38] TARGET 21.5795 13.7745
+[frame=1121 step=39] ICEMAP3 stage=19 pos=(20.608477,12.449011) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1150 step=40] ICEMAP3 stage=20 pos=(20.606989,12.448989) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1161 step=41] ICEMAP3 stage=20 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1172 step=42] Continue at step 42
+[frame=1181 step=42] ICEMAP3 stage=20 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1181 step=42] TARGET 19.9545 14.212
+[frame=1192 step=43] ICEMAP3 stage=20 pos=(18.9845,13.492) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1203 step=44] ICEMAP3 stage=20 pos=(18.9845,13.492) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1214 step=45] DUNGEONMAP2 stage=20 pos=(15.03125,1.28125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1214 step=45] COMPLETE
+Saved mapName=DUNGEONMAP2, questStage=20, playerCoins=40, playerLaurelLeaves=0, dungeonProgress=0, unlockedWeapons=['FIST', 'RUSTY_SWORD', 'BOW', 'MAGIC_WAND', 'SWORD']
+
+EndQA
+[frame=0049 step=00] Continue at step 0
+[frame=0058 step=00] DUNGEONMAP2 stage=20 pos=(15.03125,1.28125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0091 step=01] DUNGEONMAP4 stage=20 pos=(53.9375,1.8125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0124 step=02] DUNGEONMAP1 stage=20 pos=(15.171875,1.328125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0157 step=03] DUNGEONMAP3 stage=20 pos=(13.547368,1.0526314) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0168 step=04] DUNGEONMAP3 stage=20 pos=(13.53,6.7799997) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0168 step=04] TARGET 14.5 13.5
+[frame=0179 step=05] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0190 step=06] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0190 step=06] strike 9 at (11.577082,9.675035) hp=800.0 size=(6.0,3.0)
+[frame=0211 step=07] DUNGEONMAP3 stage=20 pos=(13.607081,8.805036) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.841564
+[frame=0211 step=07] strike 4 at (5.0,16.0) hp=200.0 size=(2.0,2.0)
+[frame=0232 step=08] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0232 step=08] strike 4 at (5.0,16.0) hp=100.0 size=(2.0,2.0)
+[frame=0253 step=09] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0364 step=10] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0375 step=11] Continue at step 11
+[frame=0384 step=11] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0384 step=11] strike 5 at (22.0,16.0) hp=200.0 size=(2.0,2.0)
+[frame=0405 step=12] DUNGEONMAP3 stage=20 pos=(22.03,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0405 step=12] strike 5 at (22.0,16.0) hp=100.0 size=(2.0,2.0)
+[frame=0426 step=13] DUNGEONMAP3 stage=20 pos=(22.03,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0426 step=13] strike 6 at (5.0,5.0) hp=200.0 size=(2.0,2.0)
+[frame=0447 step=14] DUNGEONMAP3 stage=20 pos=(5.0299997,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0447 step=14] strike 6 at (5.0,5.0) hp=100.0 size=(2.0,2.0)
+[frame=0468 step=15] DUNGEONMAP3 stage=20 pos=(5.0299997,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0468 step=15] strike 7 at (22.0,5.0) hp=200.0 size=(2.0,2.0)
+[frame=0489 step=16] DUNGEONMAP3 stage=20 pos=(22.03,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0489 step=16] strike 7 at (22.0,5.0) hp=100.0 size=(2.0,2.0)
+[frame=0510 step=17] DUNGEONMAP3 stage=20 pos=(22.03,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0510 step=17] strike 9 at (12.331365,9.777007) hp=800.0 size=(6.0,3.0)
+[frame=0531 step=18] DUNGEONMAP3 stage=20 pos=(14.361364,8.907007) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0531 step=18] Boss 700.0268
+[frame=0531 step=18] strike 9 at (12.345623,9.765011) hp=700.0268 size=(6.0,3.0)
+[frame=0552 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.825005
+[frame=0552 step=18] Boss 600.09717
+[frame=0552 step=18] strike 9 at (12.345623,9.765011) hp=600.09717 size=(6.0,3.0)
+[frame=0573 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.700012
+[frame=0573 step=18] Boss 500.16736
+[frame=0573 step=18] strike 9 at (12.345623,9.765011) hp=500.16736 size=(6.0,3.0)
+[frame=0594 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.575008
+[frame=0594 step=18] Boss 400.2372
+[frame=0594 step=18] strike 9 at (12.345623,9.765011) hp=400.2372 size=(6.0,3.0)
+[frame=0615 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.750008
+[frame=0615 step=18] Boss 300.3071
+[frame=0615 step=18] strike 9 at (12.345623,9.765011) hp=300.3071 size=(6.0,3.0)
+[frame=0636 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.62501
+[frame=0636 step=18] Boss 200.377
+[frame=0636 step=18] strike 9 at (12.345623,9.765011) hp=200.377 size=(6.0,3.0)
+[frame=0657 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.500004
+[frame=0657 step=18] Boss 100.446976
+[frame=0657 step=18] strike 9 at (12.345623,9.765011) hp=100.446976 size=(6.0,3.0)
+[frame=0678 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.375008
+[frame=0678 step=18] Boss 0.5169694
+[frame=0678 step=18] strike 9 at (12.345623,9.765011) hp=0.5169694 size=(6.0,3.0)
+[frame=0699 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.550013
+[frame=0699 step=18] Boss 0.0
+[frame=0830 step=19] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0841 step=20] Continue at step 20
+[frame=0850 step=20] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0850 step=20] TARGET 15.0 12.5
+[frame=0861 step=21] DUNGEONMAP3 stage=20 pos=(14.03,11.78) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0861 step=21] TARGET 14.5 13.5
+[frame=0872 step=22] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0883 step=23] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0894 step=24] Continue at step 24
+[frame=0903 step=24] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0914 step=25] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0947 step=26] ICEMAP3 stage=20 pos=(2.494737,15.610526) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0958 step=27] ICEMAP2 stage=20 pos=(16.4375,15.71875) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0969 step=28] ICEMAP1 stage=20 pos=(26.327065,17.958334) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0980 step=29] VILLAGE stage=20 pos=(34.31252,37.208336) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0980 step=29] TARGET 48.583313 38.5
+[frame=0991 step=30] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0997 step=31] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1008 step=32] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1040 step=33] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1051 step=34] Continue at step 34
+[frame=1060 step=34] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1071 step=35] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1071 step=35] COMPLETE
+Saved mapName=VILLAGE, questStage=20, playerCoins=90, playerLaurelLeaves=0, dungeonProgress=3, unlockedWeapons=['FIST', 'RUSTY_SWORD', 'BOW', 'MAGIC_WAND', 'SWORD']

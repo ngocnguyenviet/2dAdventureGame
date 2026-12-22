@@ -67,3 +67,5 @@ All paths are single frames in assets/graphics/objects.atlas unless noted. Nativ
 | player/attack_{up,down,left,right} | 32×32 | Four frames each |
 
 Reuse the RenderSystem white pixel for the blade wake and casting glint. No new texture ownership or atlas repack.
+
+[Weapon preview](namphong/w1/motion.gif) is a documentation-only gameplay recording at 230×180, 240 frames, eight seconds. Verified decoded frames and checked in-game samples at all three update rates. The game loads the atlas entries directly.

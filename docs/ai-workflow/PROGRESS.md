@@ -1,5 +1,9 @@
 # Orca progress
 
+## Current outcome · NamPhong · 2026-12-23
+
+All NamPhong milestones through W1-R are APPROVED. Code at 92fbb85, based on f9116a8 with the approved main integration. [Review evidence](REVIEW_LOG.md) and [weapon preview](namphong/w1/motion.gif). The earlier cleanup was published at d3d6087 on improve-libgdx-game. NamPhong remains local. No pending implementation gate. Suggested follow-up is a manual balance and audio pass on the target machines. Earlier assignments and partial results below are retained for traceability.
+
 ## Codex takeover · 2026-12-23
 
 The owner's quota fallback now applies to N3I and every remaining implementation and revision. Codex GPT-6.3 Astra takes ownership at High, Extra High for complex work. The active Codex implementation worker supersedes the original Antigravity owner line in the N3I task. Continue directly from the existing 12-file worktree patch at da6ed0ea5123f0972aebe8f7428831ae9e51bae3. Inspect and retain useful edits. Keep all original deliverables, testing and review gates. No waiting for Gemini. Codex coordinator reviews separately from the implementation session.
@@ -28,8 +32,8 @@ Orca dispatch ctx_5ba2719c01e1 timed out before receiving its brief. Released th
 | N3I-R · task_fce90206f173 | APPROVED | Codex High | 22,393 checks, legacy stage 20 and 12 loads, wand kill and dungeon arrival. See namphong/n3i. |
 | E1 · task_8ddeb07c7e19 | APPROVED | Codex GPT-6.3 Astra High | Dungeon victory and village cure from 2563aa8. |
 | E1-R · task_9e3bbae8cbc9 | APPROVED | Codex High | 22,407 assertions, all four north gates and one-time reward, cured village after Continue. See namphong/e1. |
-| W1 · task_46978be60530 | REVIEW | Codex High | Weapon motion and projectile origin from a968523. |
-| W1-R · task_23cc38c360c9 | IN_PROGRESS | Codex High | Review animation, combat, visuals and gameplay. |
+| W1 · task_46978be60530 | APPROVED | Codex High | Weapon motion and projectile origin from a968523. |
+| W1-R · task_23cc38c360c9 | APPROVED | Codex High | 23,449 assertions, 164 packaged assets, four-direction attacks at 30/60/120 Hz and one linked campaign save. See namphong/w1. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
 
