@@ -47,7 +47,7 @@
   </object>
   <object id="20" type="Object" gid="844" x="130.329" y="47.3522" width="16" height="16">
    <properties>
-    <property name="dialogue" value="The courageous are those who dare to face fear and deception. Trust not what your eyes behold, but feel it with your body!"/>
+    <property name="dialogue" value="Trial of Courage: Three coins glint in this grove, yet two are traps.|The northern glints deceive the hasty. Trust only the lowest glint along the southern edge."/>
    </properties>
   </object>
   <object id="25" name="coin1" gid="845" x="59" y="65" width="6" height="6"/>

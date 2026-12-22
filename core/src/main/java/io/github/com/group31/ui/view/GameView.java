@@ -38,6 +38,7 @@ import com.github.tommyettinger.textra.TypingAdapter;
 import com.github.tommyettinger.textra.TypingLabel;
 import io.github.com.group31.asset.AssetService;
 import io.github.com.group31.asset.AtlasAsset;
+import io.github.com.group31.asset.TextureAsset;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.Item;
 import io.github.com.group31.component.ScarecrowComponent;
@@ -69,8 +70,12 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private static final float SLOT_COUNT_MAX_WIDTH = 19f;
     private static final float SLOT_COUNT_MAX_HEIGHT = 7f;
     private static final float SLOT_COUNT_MAX_SCALE = 0.85f;
+    private static final float BADGE_EDGE_MARGIN = 3f;
+    private static final float BADGE_HUD_GAP = 4f;
+    private static final float BADGE_NOTICE_GAP = 3f;
 
     private Table bottomLeft;
+    private Table hudPanel;
     private final HorizontalGroup lifeGroup;
     private ProgressBar xpBar;
     private Label levelLabel;
@@ -100,6 +105,8 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private Texture slotTexture;
     private TextureRegionDrawable slotDrawable;
     private Drawable countBadgeDrawable;
+    private Drawable scarecrowBadgeDrawable;
+    private TextureRegion silverCoinRegion;
 
     /**
      * Lazy-loaded faceset texture cache keyed by asset path (e.g. "ui/npc_faceset/truong_lang.png").
@@ -107,9 +114,16 @@ public class GameView extends View<GameViewModel> implements Disposable {
      */
     private final HashMap<String, Texture> facesetCache = new HashMap<>();
 
-    // Tabbed Menu Overlay & Scarecrow puzzle HUD labels
+    // Tabbed Menu Overlay & Scarecrow puzzle HUD badges
     private Table menuContainer;
+    private final Table[] scarecrowBadges = new Table[4];
     private final Label[] scarecrowLabels = new Label[4];
+    private final boolean[] scarecrowOnScreen = new boolean[4];
+    private final Vector2 tmpScarecrowPos = new Vector2();
+    private final Vector2 tmpScarecrowMin = new Vector2();
+    private final Vector2 tmpScarecrowMax = new Vector2();
+    private final Vector2 tmpHudPos = new Vector2();
+    private final Vector2 tmpBadgeOut = new Vector2();
 
     private final AssetService assetService;
     private final TypingAdapter dialogueTypingListener;
@@ -161,15 +175,7 @@ public class GameView extends View<GameViewModel> implements Disposable {
         viewModel.onPropertyChange(GameViewModel.LEVEL_CHANGED, Integer.class, this::updateLevel);
         viewModel.onPropertyChange(GameViewModel.SCARECROW_HITS_CHANGED, int[].class, indexAndHits -> {
             if (!disposed && indexAndHits != null && indexAndHits.length >= 2) {
-                int index = indexAndHits[0];
-                int hits = indexAndHits[1];
-                if (index >= 1 && index <= 3 && scarecrowLabels[index] != null) {
-                    scarecrowLabels[index].setText(hits + "/" + index);
-                    scarecrowLabels[index].addAction(Actions.sequence(
-                        Actions.color(Color.RED),
-                        Actions.color(Color.YELLOW, 0.5f)
-                    ));
-                }
+                updateScarecrowBadge(indexAndHits[0], indexAndHits[1], true);
             }
         });
         viewModel.onPropertyChange(GameViewModel.INVENTORY_CHANGED, int[].class, counts -> {
@@ -241,6 +247,12 @@ public class GameView extends View<GameViewModel> implements Disposable {
                 && (dialogueBox.getTop() + 4f >= noticeBanner.getY());
             noticeBanner.setVisible(noticeActive && !menuOpen && !dialogueCrowdsTop);
         }
+        boolean showScarecrowBadges = !menuOpen && !dialogueOpen;
+        for (int i = 1; i <= 3; i++) {
+            if (scarecrowBadges[i] != null) {
+                scarecrowBadges[i].setVisible(showScarecrowBadges && scarecrowOnScreen[i]);
+            }
+        }
     }
 
     private Texture loadFaceset(String path) {
@@ -298,6 +310,10 @@ public class GameView extends View<GameViewModel> implements Disposable {
 
         // Reuse skin's flat bar region with dark tint for slot quantity strips (no new texture).
         countBadgeDrawable = new TextureRegionDrawable(skin.getRegion("bar")).tint(SLOT_COUNT_BG_COLOR);
+        NinePatchDrawable compactBadge = new NinePatchDrawable(skin.getPatch("bar_frame")).tint(NOTICE_BG_TINT);
+        compactBadge.setMinWidth(0f);
+        compactBadge.setMinHeight(0f);
+        scarecrowBadgeDrawable = compactBadge;
 
         // ── Bottom-left: life hearts + compact dark HUD backing ──
         bottomLeft = new Table();
@@ -310,7 +326,7 @@ public class GameView extends View<GameViewModel> implements Disposable {
         horizontalGroup.space(3.0f);
         bottomLeft.add(horizontalGroup).left().padBottom(2f).row();
 
-        Table hudPanel = new Table();
+        hudPanel = new Table();
         NinePatchDrawable panelBg = new NinePatchDrawable(skin.getPatch("bar_frame"));
         hudPanel.setBackground(panelBg.tint(new Color(0.72f, 0.72f, 0.78f, 0.94f)));
         hudPanel.pad(3f, 5f, 4f, 5f);
@@ -504,10 +520,19 @@ public class GameView extends View<GameViewModel> implements Disposable {
             TextureRegion region;
             int count;
             Item.Type type;
+            Color tint;
+            String badgeText;
+            Color badgeColor;
             InvItem(TextureRegion region, int count, Item.Type type) {
+                this(region, count, type, Color.WHITE, count > 1 ? Integer.toString(count) : null, SLOT_COUNT_TEXT_COLOR);
+            }
+            InvItem(TextureRegion region, int count, Item.Type type, Color tint, String badgeText, Color badgeColor) {
                 this.region = region;
                 this.count = count;
                 this.type = type;
+                this.tint = tint;
+                this.badgeText = badgeText;
+                this.badgeColor = badgeColor;
             }
         }
         List<InvItem> items = new ArrayList<>();
@@ -522,6 +547,12 @@ public class GameView extends View<GameViewModel> implements Disposable {
             }
             if (viewModel.getCoins() > 0) {
                 items.add(new InvItem(atlas.findRegion("coin/coin"), viewModel.getCoins(), Item.Type.COIN));
+            }
+            if (viewModel.getSilverCoins() > 0) {
+                TextureRegion relicRegion = getSilverCoinRegion(atlas);
+                String relicMark = viewModel.getSilverCoins() > 1 ? ("S" + viewModel.getSilverCoins()) : "S";
+                items.add(new InvItem(relicRegion, viewModel.getSilverCoins(), Item.Type.SILVER_COIN,
+                    Color.WHITE, relicMark, NOTICE_SILVER_COLOR));
             }
             if (viewModel.getKeys() > 0) {
                 items.add(new InvItem(atlas.findRegion("key/key"), viewModel.getKeys(), Item.Type.KEY));
@@ -583,12 +614,13 @@ public class GameView extends View<GameViewModel> implements Disposable {
                 if (item.region != null) {
                     Image img = new Image(item.region);
                     img.setScaling(Scaling.fit);
+                    img.setColor(item.tint);
 
-                    if (item.count > 1) {
+                    if (item.badgeText != null && !item.badgeText.isEmpty()) {
                         slot.add(img).size(12f, 12f).top().center().padBottom(1f).row();
 
-                        Label countLabel = new Label(Integer.toString(item.count), skin, "tiny");
-                        countLabel.setColor(SLOT_COUNT_TEXT_COLOR);
+                        Label countLabel = new Label(item.badgeText, skin, "tiny");
+                        countLabel.setColor(item.badgeColor);
                         countLabel.setAlignment(Align.center);
                         float rawW = countLabel.getPrefWidth();
                         float rawH = countLabel.getPrefHeight();
@@ -829,20 +861,187 @@ public class GameView extends View<GameViewModel> implements Disposable {
         };
     }
 
-    // ── Scarecrow puzzle labels ───────────────────────────────────────────────
+    private TextureRegion getSilverCoinRegion(TextureAtlas fallbackAtlas) {
+        if (silverCoinRegion != null) {
+            return silverCoinRegion;
+        }
+        if (assetService != null) {
+            Texture silverTex = assetService.get(TextureAsset.SILVER_COIN);
+            if (silverTex != null) {
+                silverCoinRegion = new TextureRegion(silverTex);
+                return silverCoinRegion;
+            }
+        }
+        return fallbackAtlas != null ? fallbackAtlas.findRegion("coin/coin") : null;
+    }
+
+    // ── Scarecrow puzzle badges ───────────────────────────────────────────────
 
     public void clearScarecrowLabels() {
         for (int i = 1; i <= 3; i++) {
-            if (scarecrowLabels[i] != null) {
-                scarecrowLabels[i].remove();
-                scarecrowLabels[i] = null;
+            if (scarecrowBadges[i] != null) {
+                scarecrowBadges[i].clearActions();
+                scarecrowBadges[i].remove();
+                scarecrowBadges[i] = null;
+            }
+            scarecrowLabels[i] = null;
+            scarecrowOnScreen[i] = false;
+        }
+    }
+
+    /**
+     * Computes a viewport-clamped, HUD-safe, notice-safe position for an on-screen scarecrow
+     * badge without allocating any objects. Returns false when the target sprite is off-screen.
+     */
+    public static boolean computeScarecrowBadgePosition(
+        float spriteLeft, float spriteBottom, float spriteRight, float spriteTop,
+        float anchorX, float anchorY,
+        float badgeW, float badgeH,
+        float stageW, float stageH,
+        boolean hudVisible, float hudLeft, float hudBottom, float hudRight, float hudTop,
+        boolean noticeVisible, float noticeLeft, float noticeBottom, float noticeRight,
+        Vector2 outPosition
+    ) {
+        if (spriteRight < 0f || spriteLeft > stageW || spriteTop < 0f || spriteBottom > stageH) {
+            return false;
+        }
+        float minX = BADGE_EDGE_MARGIN;
+        float maxX = Math.max(minX, stageW - badgeW - BADGE_EDGE_MARGIN);
+        float minY = BADGE_EDGE_MARGIN;
+        float maxY = Math.max(minY, stageH - badgeH - BADGE_EDGE_MARGIN);
+
+        float bx = MathUtils.clamp(anchorX - badgeW * 0.5f, minX, maxX);
+        float by = MathUtils.clamp(anchorY, minY, maxY);
+
+        if (hudVisible && bx < hudRight + 2f && bx + badgeW > hudLeft - 2f && by < hudTop + BADGE_HUD_GAP) {
+            by = Math.min(maxY, hudTop + BADGE_HUD_GAP);
+        }
+
+        if (noticeVisible && bx < noticeRight + 2f && bx + badgeW > noticeLeft - 2f
+            && by + badgeH > noticeBottom - BADGE_NOTICE_GAP) {
+            float belowNoticeY = noticeBottom - BADGE_NOTICE_GAP - badgeH;
+            float minSafeY = (hudVisible && bx < hudRight + 2f && bx + badgeW > hudLeft - 2f)
+                ? (hudTop + BADGE_HUD_GAP)
+                : minY;
+            by = Math.max(minSafeY, Math.min(by, belowNoticeY));
+        }
+
+        outPosition.set(Math.round(bx), Math.round(by));
+        return true;
+    }
+
+    private void positionScarecrowBadge(int index, Entity sc, Table badge) {
+        Transform transform = Transform.MAPPER.get(sc);
+        if (transform == null || stage == null) {
+            scarecrowOnScreen[index] = false;
+            badge.setVisible(false);
+            return;
+        }
+
+        Vector2 pos = transform.getPosition();
+        Vector2 size = transform.getSize();
+
+        tmpScarecrowMin.set(pos.x, pos.y);
+        Vector2 minStage = toStageCoords(tmpScarecrowMin);
+        float spriteLeft = minStage.x;
+        float spriteBottom = minStage.y;
+
+        tmpScarecrowMax.set(pos.x + size.x, pos.y + size.y);
+        Vector2 maxStage = toStageCoords(tmpScarecrowMax);
+        float spriteRight = maxStage.x;
+        float spriteTop = maxStage.y;
+
+        tmpScarecrowPos.set(pos.x + size.x * 0.5f, pos.y + size.y + 0.15f);
+        Vector2 anchorStage = toStageCoords(tmpScarecrowPos);
+        float anchorX = anchorStage.x;
+        float anchorY = anchorStage.y;
+
+        boolean hudVisible = bottomLeft != null && bottomLeft.isVisible();
+        float hudLeft = 0f;
+        float hudBottom = 0f;
+        float hudRight = 0f;
+        float hudTop = 0f;
+        if (hudVisible) {
+            boolean hasBounds = false;
+            if (hudPanel != null) {
+                tmpHudPos.set(0f, 0f);
+                hudPanel.localToStageCoordinates(tmpHudPos);
+                hudLeft = tmpHudPos.x;
+                hudBottom = tmpHudPos.y;
+                hudRight = tmpHudPos.x + Math.max(hudPanel.getWidth(), hudPanel.getPrefWidth());
+                hudTop = tmpHudPos.y + Math.max(hudPanel.getHeight(), hudPanel.getPrefHeight());
+                hasBounds = true;
+            }
+            if (lifeGroup != null && lifeGroup.getChildren().size > 0) {
+                tmpHudPos.set(0f, 0f);
+                lifeGroup.localToStageCoordinates(tmpHudPos);
+                float lgLeft = tmpHudPos.x;
+                float lgBottom = tmpHudPos.y;
+                float lgRight = tmpHudPos.x + Math.max(lifeGroup.getWidth(), lifeGroup.getPrefWidth());
+                float lgTop = tmpHudPos.y + Math.max(lifeGroup.getHeight(), lifeGroup.getPrefHeight());
+                if (hasBounds) {
+                    hudLeft = Math.min(hudLeft, lgLeft);
+                    hudBottom = Math.min(hudBottom, lgBottom);
+                    hudRight = Math.max(hudRight, lgRight);
+                    hudTop = Math.max(hudTop, lgTop);
+                } else {
+                    hudLeft = lgLeft;
+                    hudBottom = lgBottom;
+                    hudRight = lgRight;
+                    hudTop = lgTop;
+                }
             }
         }
+
+        boolean noticeVisible = noticeActive && noticeBanner != null && noticeBanner.isVisible();
+        float noticeLeft = noticeVisible ? noticeBanner.getX() : 0f;
+        float noticeBottom = noticeVisible ? noticeBanner.getY() : 0f;
+        float noticeRight = noticeVisible ? (noticeBanner.getX() + noticeBanner.getWidth()) : 0f;
+
+        boolean onScreen = computeScarecrowBadgePosition(
+            spriteLeft, spriteBottom, spriteRight, spriteTop,
+            anchorX, anchorY,
+            badge.getWidth(), badge.getHeight(),
+            stage.getViewport().getWorldWidth(), stage.getViewport().getWorldHeight(),
+            hudVisible, hudLeft, hudBottom, hudRight, hudTop,
+            noticeVisible, noticeLeft, noticeBottom, noticeRight,
+            tmpBadgeOut
+        );
+        scarecrowOnScreen[index] = onScreen;
+
+        boolean modalOpen = (menuContainer != null && menuContainer.isVisible())
+            || (dialogueBox != null && dialogueBox.getParent() != null);
+        if (onScreen && !modalOpen) {
+            badge.setPosition(tmpBadgeOut.x, tmpBadgeOut.y);
+            badge.setVisible(true);
+        } else {
+            badge.setVisible(false);
+        }
+    }
+
+    private void updateScarecrowBadge(int index, int hits, boolean animate) {
+        if (index < 1 || index > 3 || scarecrowLabels[index] == null || scarecrowBadges[index] == null) {
+            return;
+        }
+        boolean matched = hits == index;
+        Label label = scarecrowLabels[index];
+        label.setText(matched ? (hits + "/" + index + " OK") : (hits + "/" + index));
+        Color targetColor = matched ? NOTICE_GREEN_COLOR : NOTICE_GOLD_COLOR;
+        label.clearActions();
+        if (animate) {
+            label.setColor(matched ? Color.WHITE : NOTICE_RED_COLOR);
+            label.addAction(Actions.color(targetColor, 0.35f));
+        } else {
+            label.setColor(targetColor);
+        }
+        Table badge = scarecrowBadges[index];
+        badge.invalidateHierarchy();
+        badge.pack();
     }
 
     public void setupScarecrowLabels(Engine engine) {
         clearScarecrowLabels();
-        if (disposed || engine == null) return;
+        if (disposed || engine == null || stage == null) return;
 
         ImmutableArray<Entity> scarecrows = engine.getEntitiesFor(
             Family.all(ScarecrowComponent.class, Transform.class).get()
@@ -850,30 +1049,40 @@ public class GameView extends View<GameViewModel> implements Disposable {
         for (Entity sc : scarecrows) {
             final ScarecrowComponent scComp = ScarecrowComponent.MAPPER.get(sc);
             if (scComp != null) {
-                int index = scComp.getIndex();
+                final int index = scComp.getIndex();
                 if (index < 1 || index > 3) continue;
-                int target = index;
                 int current = ScarecrowPuzzleManager.INSTANCE.getHits(index);
 
-                final Label label = new Label(current + "/" + target, skin, "small");
-                label.setColor(Color.YELLOW);
-                stage.addActor(label);
+                final Label label = new Label("", noticeTextStyle);
+                label.setAlignment(Align.center);
+                final Table badge = new Table();
+                badge.setTouchable(Touchable.disabled);
+                badge.setBackground(scarecrowBadgeDrawable);
+                badge.pad(2f, 4f, 3f, 4f);
+                badge.add(label).center();
+
+                stage.addActor(badge);
+                scarecrowBadges[index] = badge;
                 scarecrowLabels[index] = label;
                 scComp.setLabel(label);
+                updateScarecrowBadge(index, current, false);
+                positionScarecrowBadge(index, sc, badge);
 
-                label.addAction(Actions.forever(
-                    Actions.run(() -> {
-                        Transform transform = Transform.MAPPER.get(sc);
-                        if (transform != null) {
-                            Vector2 pos = transform.getPosition();
-                            Vector2 size = transform.getSize();
-                            Vector2 stageCoords = toStageCoords(new Vector2(pos.x + size.x * 0.5f, pos.y + size.y + 0.2f));
-                            label.setPosition(stageCoords.x - label.getPrefWidth() * 0.5f, stageCoords.y);
-                        }
-                    })
+                badge.addAction(Actions.forever(
+                    Actions.run(() -> positionScarecrowBadge(index, sc, badge))
                 ));
             }
         }
+        if (noticeBanner != null && noticeBanner.getParent() != null) {
+            noticeBanner.toFront();
+        }
+        if (dialogueBox != null && dialogueBox.getParent() != null) {
+            dialogueBox.toFront();
+        }
+        if (menuContainer != null && menuContainer.isVisible()) {
+            menuContainer.toFront();
+        }
+        updateHudVisibility();
     }
 
     /** Dispose all private textures, facesets, overlays, and dialogue box cleanly. */
@@ -918,10 +1127,13 @@ public class GameView extends View<GameViewModel> implements Disposable {
         tabActiveDrawable = null;
         tabInactiveDrawable = null;
         countBadgeDrawable = null;
+        scarecrowBadgeDrawable = null;
+        silverCoinRegion = null;
         panelTitleStyle = null;
         panelBodyStyle = null;
         mapBodyStyle = null;
         bottomLeft = null;
+        hudPanel = null;
         if (slotTexture != null) {
             slotTexture.dispose();
             slotTexture = null;

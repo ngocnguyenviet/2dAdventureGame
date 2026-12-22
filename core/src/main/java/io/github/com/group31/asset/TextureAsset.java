@@ -5,7 +5,8 @@ import com.badlogic.gdx.assets.loaders.TextureLoader;
 import com.badlogic.gdx.graphics.Texture;
 
 public enum TextureAsset implements Asset<Texture> {
-    MENU_BACKGROUND("ui/snow-village.png", Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
+    MENU_BACKGROUND("ui/snow-village.png", Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest),
+    SILVER_COIN("maps/objects/SilverCoin.png", Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
 
     private final AssetDescriptor<Texture> descriptor;
 

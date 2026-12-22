@@ -12,32 +12,44 @@ import com.badlogic.gdx.utils.GdxNativesLoader;
 import com.badlogic.gdx.utils.Json;
 import io.github.com.group31.asset.MapAsset;
 import io.github.com.group31.asset.SoundAsset;
+import io.github.com.group31.asset.TextureAsset;
 import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.combat.Weapon;
+import io.github.com.group31.component.BombComponent;
+import io.github.com.group31.component.Chest;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
+import io.github.com.group31.component.Damaged;
 import io.github.com.group31.component.Experience;
+import io.github.com.group31.component.Graphic;
 import io.github.com.group31.component.Inventory;
 import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Move;
 import io.github.com.group31.component.Npc;
+import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Player;
+import io.github.com.group31.component.ScarecrowComponent;
+import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.input.GameControllerState;
 import io.github.com.group31.input.KeyboardController;
+import io.github.com.group31.puzzle.ScarecrowPuzzleManager;
 import io.github.com.group31.quest.QuestManager;
 import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.save.SaveData;
 import io.github.com.group31.save.SaveService;
 import io.github.com.group31.screen.GameScreen;
 import io.github.com.group31.screen.MenuScreen;
+import io.github.com.group31.system.BombSystem;
 import io.github.com.group31.system.ControllerSystem;
+import io.github.com.group31.system.DamagedSystem;
 import io.github.com.group31.system.ItemSystem;
 import io.github.com.group31.tiled.TiledAshleyConfigurator;
 import io.github.com.group31.ui.model.GameOverViewModel;
 import io.github.com.group31.ui.model.GameViewModel;
 import io.github.com.group31.ui.model.MenuViewModel;
+import io.github.com.group31.ui.view.GameView;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -81,6 +93,9 @@ public final class SaveAndQuestRegressionCheck {
             testN2MapsPortraitsAndFontCharset();
             testN2DesertInvestigationPersistenceAndLegacy(tempRoot.resolve("n2_investigation"));
             testN2EarlySlimesAndTimedRespawns();
+            testN3FForestMapsAndAsciiCharset();
+            testN3FForestTrialsMechanicsAndAntiExploit();
+            testN3FPersistenceAndLegacySaves(tempRoot.resolve("n3f_forest"));
             testPortalGatesAndBackwardTravel();
             testViewModelResetAndQuestHudSync();
         } finally {
@@ -753,14 +768,21 @@ public final class SaveAndQuestRegressionCheck {
             qm.onTalkToNpc(spirit, player);
             check(qm.getStage() == 8, "Talking to Forest Spirit advances Stage 7 -> 8");
 
-            inv.addItem(Item.Type.COIN, 1);
+            inv.addItem(Item.Type.COIN, 5);
             inv.addItem(Item.Type.SILVER_CUP, 1);
             inv.addItem(Item.Type.SILVER_KEY, 1);
             qm.onTalkToNpc(spirit, player);
-            check(qm.getStage() == 9, "Handing 3 relics to Forest Spirit advances Stage 8 -> 9");
-            check(inv.getItemCount(Item.Type.COIN) == 0
+            check(qm.getStage() == 8 && inv.getItemCount(Item.Type.COIN) == 5,
+                "Generic COIN money does not qualify as Silver Coin in a new run");
+
+            inv.addItem(Item.Type.SILVER_COIN, 1);
+            qm.onTalkToNpc(spirit, player);
+            check(qm.getStage() == 9, "Handing 3 silver relics to Forest Spirit advances Stage 8 -> 9");
+            check(inv.getItemCount(Item.Type.SILVER_COIN) == 0
                 && inv.getItemCount(Item.Type.SILVER_CUP) == 0
-                && inv.getItemCount(Item.Type.SILVER_KEY) == 0, "Forest Spirit consumes 1 of each relic");
+                && inv.getItemCount(Item.Type.SILVER_KEY) == 0
+                && inv.getItemCount(Item.Type.COIN) == 5,
+                "Forest Spirit consumes 1 of each silver relic while preserving unrelated coins");
             check(countItemsOfType(engine, Item.Type.GOLD_KEY) == 1, "Forest Spirit spawns Gold Key");
 
             // Reload on JUNGLEMAP1 at Stage 9 recovers missing Gold Key without duplicating
@@ -1926,7 +1948,7 @@ public final class SaveAndQuestRegressionCheck {
         vm.resetState();
         check(vm.getLifePoints() == 0 && vm.getMaxLife() == 0, "resetState clears life");
         check(vm.getXp() == 0f && vm.getXpToNextLevel() == 100f && vm.getLevel() == 1, "resetState resets XP/level");
-        check(vm.getPotions() == 0 && vm.getCoins() == 0 && vm.getKeys() == 0
+        check(vm.getPotions() == 0 && vm.getCoins() == 0 && vm.getSilverCoins() == 0 && vm.getKeys() == 0
             && vm.getGoldKeys() == 0 && vm.getSilverKeys() == 0
             && vm.getSoothingHerbs() == 0 && vm.getJungleMapKeys() == 0
             && vm.getSilverCups() == 0 && vm.getHeartContainers() == 0
@@ -1946,6 +1968,562 @@ public final class SaveAndQuestRegressionCheck {
         vm.updateCombatState(cs);
         check(vm.getUnlockedWeapons().equals(List.of("FIST", "RUSTY_SWORD")), "updateCombatState syncs weapon list");
         check(Weapon.RUSTY_SWORD.displayName.equals(vm.getCurrentWeaponName()), "updateCombatState syncs equipped name");
+    }
+
+    private static void testN3FForestMapsAndAsciiCharset() throws Exception {
+        String[] mapPaths = {"maps/jungle.tmx", "maps/jungle_2.tmx", "maps/jungle_3.tmx"};
+        for (String mapPath : mapPaths) {
+            Document doc = parseResourceXml(mapPath);
+            Element mapEl = doc.getDocumentElement();
+            int mapW = Integer.parseInt(mapEl.getAttribute("width")) * Integer.parseInt(mapEl.getAttribute("tilewidth"));
+            int mapH = Integer.parseInt(mapEl.getAttribute("height")) * Integer.parseInt(mapEl.getAttribute("tileheight"));
+            check(mapW == 432 && mapH == 240, mapPath + " preserves 27x15x16 map dimensions");
+
+            Set<String> seenIds = new java.util.HashSet<>();
+            NodeList children = mapEl.getChildNodes();
+            for (int i = 0; i < children.getLength(); i++) {
+                if (!(children.item(i) instanceof Element el)) continue;
+                String tag = el.getTagName();
+                if ("layer".equals(tag) || "objectgroup".equals(tag)) {
+                    String id = el.getAttribute("id");
+                    check(seenIds.add(id), mapPath + " has unique layer/objectgroup id=" + id);
+                }
+            }
+
+            boolean foundStoneTable = false;
+            NodeList objects = doc.getElementsByTagName("object");
+            for (int i = 0; i < objects.getLength(); i++) {
+                Element obj = (Element) objects.item(i);
+                String gid = obj.getAttribute("gid");
+                if (gid != null && !gid.isBlank()) {
+                    float ox = Float.parseFloat(obj.getAttribute("x"));
+                    float oy = Float.parseFloat(obj.getAttribute("y"));
+                    check(ox >= 0f && ox <= mapW && oy >= 0f && oy <= mapH,
+                        mapPath + " tile object id=" + obj.getAttribute("id") + " stays within map bounds");
+                }
+                String dialogue = readProperty(obj, "dialogue");
+                if (dialogue != null) {
+                    foundStoneTable = true;
+                    check(!dialogue.isBlank(), mapPath + " Stone Table has non-empty dialogue");
+                    check(!dialogue.toLowerCase().contains("sound of truth"),
+                        mapPath + " Stone Table does not rely on audio-only clue");
+                    for (String line : dialogue.split("\\|")) {
+                        checkSupportedFontText(line, mapPath + " Stone Table line");
+                    }
+                }
+            }
+            check(foundStoneTable, mapPath + " includes readable Stone Table clue");
+        }
+
+        // Verify portrait & relic texture assets exist on classpath and TextureAsset.SILVER_COIN uses Nearest filtering
+        for (String assetPath : new String[]{
+            "maps/objects/forest_spirit.png",
+            "maps/objects/stonetable.png",
+            "maps/objects/SilverCoin.png"
+        }) {
+            try (InputStream is = SaveAndQuestRegressionCheck.class.getClassLoader().getResourceAsStream(assetPath)) {
+                check(is != null, "Forest asset present on classpath: " + assetPath);
+            }
+        }
+        check("maps/objects/SilverCoin.png".equals(TextureAsset.SILVER_COIN.getDescriptor().fileName),
+            "TextureAsset.SILVER_COIN points to existing maps/objects/SilverCoin.png");
+        com.badlogic.gdx.assets.loaders.TextureLoader.TextureParameter silverParams =
+            (com.badlogic.gdx.assets.loaders.TextureLoader.TextureParameter) TextureAsset.SILVER_COIN.getDescriptor().params;
+        check(silverParams != null
+            && silverParams.minFilter == com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest
+            && silverParams.magFilter == com.badlogic.gdx.graphics.Texture.TextureFilter.Nearest,
+            "TextureAsset.SILVER_COIN uses Nearest filtering");
+
+        // Verify Stone Tables give fair visual riddles without printing explicit landmark answers
+        for (String mapPath : mapPaths) {
+            Document doc = parseResourceXml(mapPath);
+            NodeList objects = doc.getElementsByTagName("object");
+            for (int i = 0; i < objects.getLength(); i++) {
+                Element obj = (Element) objects.item(i);
+                String dialogue = readProperty(obj, "dialogue");
+                if (dialogue == null) continue;
+                String lower = dialogue.toLowerCase();
+                if (mapPath.endsWith("jungle.tmx")) {
+                    check(lower.contains("lowest") && lower.contains("southern") && !lower.contains("hearth"),
+                        "jungle.tmx Stone Table uses lowest/southern glint riddle without printing hearth landmark");
+                } else if (mapPath.endsWith("jungle_2.tmx")) {
+                    check(lower.contains("space") && lower.contains("wrap") && lower.contains("southernmost")
+                        && !lower.contains("stump") && !lower.contains("tower"),
+                        "jungle_2.tmx Stone Table explains Space + wrap + south-to-north order without printing landmarks");
+                } else if (mapPath.endsWith("jungle_3.tmx")) {
+                    check(lower.contains("lone chest") && !lower.contains("frog") && !lower.contains("southwest"),
+                        "jungle_3.tmx Stone Table hints lone chest without spelling out southwest/frog location");
+                }
+            }
+        }
+
+        // Verify GameView scarecrow badge layout: HUD avoidance, notice avoidance, viewport clamping, and off-screen hiding
+        Vector2 out = new Vector2();
+        // 1. Off-screen target right of viewport -> hidden
+        check(!GameView.computeScarecrowBadgePosition(
+            325f, 40f, 365f, 80f, 345f, 83f, 36f, 13f, 320f, 180f,
+            true, 4f, 3f, 132f, 56f, false, 0f, 0f, 0f, out),
+            "Off-screen scarecrow hides its floating badge");
+        // 2. Scarecrow 1 near bottom-left HUD (5 hearts up to y=56) -> lifted cleanly above HUD with gap
+        check(GameView.computeScarecrowBadgePosition(
+            79f, 24f, 119f, 64f, 99f, 52f, 36f, 13f, 320f, 180f,
+            true, 4f, 3f, 132f, 56f, false, 0f, 0f, 0f, out),
+            "On-screen scarecrow_1 returns visible badge");
+        check(out.y >= 60f, "Scarecrow_1 badge lifts at least 4px above bottom-left HUD (y=" + out.y + ")");
+        // 3. Top scarecrow overlapping active notice banner -> pushed cleanly below notice banner
+        check(GameView.computeScarecrowBadgePosition(
+            140f, 120f, 180f, 160f, 160f, 162f, 36f, 13f, 320f, 180f,
+            true, 4f, 3f, 132f, 56f, true, 60f, 156f, 260f, out),
+            "Top scarecrow badge stays visible under notice banner");
+        check(out.y + 13f <= 153f, "Top scarecrow badge avoids overlapping active notice banner (y=" + out.y + ")");
+        // 4. Right-edge scarecrow -> clamped within viewport margin
+        check(GameView.computeScarecrowBadgePosition(
+            290f, 80f, 330f, 120f, 315f, 122f, 36f, 13f, 320f, 180f,
+            true, 4f, 3f, 132f, 56f, false, 0f, 0f, 0f, out),
+            "Near-edge scarecrow badge remains visible");
+        check(out.x + 36f <= 317f && out.x >= 3f && out.y >= 3f && out.y + 13f <= 177f,
+            "Near-edge scarecrow badge clamps cleanly inside 320x180 viewport margins");
+
+        // Verify Forest Spirit dialogues and stage 7-12 journal strings stay strictly in skin.json charset
+        QuestManager qm = QuestManager.INSTANCE;
+        ScarecrowPuzzleManager.INSTANCE.reset();
+        qm.setConfigurator(null);
+        qm.reset();
+        Engine engine = new Engine();
+        try {
+            Entity player = createTestPlayer(engine, 5f, 5f);
+            Entity spirit = addNpc(engine, "Forest_Spirit", 6f, 5f);
+            Inventory inv = Inventory.MAPPER.get(player);
+            qm.setPlayer(player);
+
+            for (int stage = 7; stage <= 12; stage++) {
+                qm.restoreState(stage, 4);
+                checkSupportedFontText(qm.getQuestTitle(), "Stage " + stage + " title");
+                checkSupportedFontText(qm.getQuestObjective(), "Stage " + stage + " objective");
+            }
+
+            qm.restoreState(7, 4);
+            qm.onTalkToNpc(spirit, player);
+            for (String line : Npc.MAPPER.get(spirit).getDialogue()) {
+                checkSupportedFontText(line, "Forest Spirit stage 7");
+            }
+            qm.onTalkToNpc(spirit, player);
+            for (String line : Npc.MAPPER.get(spirit).getDialogue()) {
+                checkSupportedFontText(line, "Forest Spirit stage 8 partial");
+            }
+            inv.addItem(Item.Type.SILVER_COIN, 1);
+            inv.addItem(Item.Type.SILVER_CUP, 1);
+            inv.addItem(Item.Type.SILVER_KEY, 1);
+            checkSupportedFontText(qm.getQuestObjective(), "Stage 8 complete objective");
+            qm.onTalkToNpc(spirit, player);
+            for (String line : Npc.MAPPER.get(spirit).getDialogue()) {
+                checkSupportedFontText(line, "Forest Spirit stage 8 hand-in");
+            }
+            qm.onTalkToNpc(spirit, player);
+            for (String line : Npc.MAPPER.get(spirit).getDialogue()) {
+                checkSupportedFontText(line, "Forest Spirit stage 9 reminder");
+            }
+            inv.addItem(Item.Type.GOLD_KEY, 1);
+            qm.checkGoldKeyPickup(player);
+            qm.onTalkToNpc(spirit, player);
+            for (String line : Npc.MAPPER.get(spirit).getDialogue()) {
+                checkSupportedFontText(line, "Forest Spirit stage 10");
+            }
+        } finally {
+            qm.reset();
+            ScarecrowPuzzleManager.INSTANCE.reset();
+        }
+    }
+
+    private static void testN3FForestTrialsMechanicsAndAntiExploit() {
+        QuestManager qm = QuestManager.INSTANCE;
+        ScarecrowPuzzleManager spm = ScarecrowPuzzleManager.INSTANCE;
+        qm.reset();
+        spm.reset();
+        RespawnState.getInstance().setEntityRespawnTimes(null);
+
+        World world = new World(Vector2.Zero, true);
+        Engine engine = new Engine();
+        try {
+            StubGame game = new StubGame(null);
+            GameViewModel vm = new GameViewModel(game);
+            TiledAshleyConfigurator cfg = new TiledAshleyConfigurator(engine, world, null);
+            KeyboardController kc = new KeyboardController(GameControllerState.class, engine, null);
+            engine.addSystem(new BombSystem(game.getAudioService(), vm));
+            engine.addSystem(new DamagedSystem(vm));
+            engine.addSystem(new ItemSystem(game.getAudioService(), vm));
+            engine.addSystem(new ControllerSystem(game, game.getAudioService(), vm, world, null, cfg, kc));
+
+            qm.setViewModel(vm);
+            qm.setConfigurator(cfg);
+            spm.setViewModel(vm);
+
+            Entity player = createTestPlayer(engine, 10f, 10f);
+            Inventory inv = Inventory.MAPPER.get(player);
+            Life life = Life.MAPPER.get(player);
+            qm.setPlayer(player);
+
+            // Seed unrelated generic money before entering the forest
+            inv.setItemCount(Item.Type.COIN, 25);
+            qm.restoreState(6, 4);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(qm.getStage() == 7, "Entering JUNGLEMAP1 advances Stage 6 -> 7");
+
+            // 1. Early interaction before speaking with Forest Spirit: wrong coin1 bombs (recoverable) + true coin3
+            Entity coin1 = addNpc(engine, "coin1", 10.2f, 10f);
+            tapKey(kc, engine, Input.Keys.E);
+            check(!engine.getEntities().contains(coin1, true), "Interacting with coin1 removes decoy coin1");
+            int bombCount = engine.getEntitiesFor(Family.all(BombComponent.class).get()).size();
+            check(bombCount == 2, "coin1 spawns 2 timed trap bombs");
+            check(countItemsOfType(engine, Item.Type.BOMB) == 0,
+                "Spawned trap bombs are not pickup Items (cannot be silently picked up before detonating)");
+            for (int f = 0; f < 70; f++) {
+                engine.update(1f / 60f);
+            }
+            check(engine.getEntitiesFor(Family.all(BombComponent.class).get()).size() == 0, "Bombs removed after detonation");
+            check(life.getLife() < 20f && life.getLife() > 0f, "coin1 bombs deal recoverable damage");
+            life.setLife(20f);
+
+            Entity coin3 = addNpc(engine, "coin3", 10.2f, 10f);
+            tapKey(kc, engine, Input.Keys.E);
+            check(!engine.getEntities().contains(coin3, true), "True coin3 removed on pickup");
+            check(inv.getItemCount(Item.Type.SILVER_COIN) == 1 && inv.getItemCount(Item.Type.COIN) == 25,
+                "coin3 grants 1 SILVER_COIN relic without altering 25 unrelated COIN money");
+            check(qm.isForestCoinCollected() && vm.getSilverCoins() == 1,
+                "QuestManager and ViewModel record Silver Coin collection");
+
+            // Revisit Jungle 1: coin3 cannot be farmed again
+            addNpc(engine, "coin3", 17f, 1f);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(countNpcsNamed(engine, "coin3") == 0, "Revisit removes coin3 so Silver Coin cannot be farmed");
+
+            // 2. Jungle 2 scarecrows: no hidden cup via E search, exact 1 hit per strike, detach/revisit preserves progress
+            Entity hiddenCup = engine.createEntity();
+            com.badlogic.gdx.physics.box2d.BodyDef bd = new com.badlogic.gdx.physics.box2d.BodyDef();
+            bd.type = com.badlogic.gdx.physics.box2d.BodyDef.BodyType.StaticBody;
+            bd.position.set(10.2f, 10f);
+            com.badlogic.gdx.physics.box2d.Body cupBody = world.createBody(bd);
+            cupBody.setUserData(hiddenCup);
+            hiddenCup.add(new Npc("silvercup", new String[0]))
+                .add(new Graphic(null, com.badlogic.gdx.graphics.Color.WHITE.cpy()))
+                .add(new Physic(cupBody, new Vector2(10.2f, 10f)))
+                .add(new Transform(new Vector2(10.2f, 10f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            engine.addEntity(hiddenCup);
+            spm.registerSilverCup(hiddenCup, engine);
+            check(!cupBody.isActive() && Graphic.MAPPER.get(hiddenCup).getColor().a == 0f,
+                "Silver Cup starts hidden and inactive before scarecrow puzzle solved");
+
+            // Pressing E directly next to hidden cup MUST NOT collect it!
+            tapKey(kc, engine, Input.Keys.E);
+            check(inv.getItemCount(Item.Type.SILVER_CUP) == 0 && engine.getEntities().contains(hiddenCup, true),
+                "Hidden Silver Cup cannot be collected via E search before puzzle is solved");
+
+            Entity sc1 = engine.createEntity();
+            sc1.add(new ScarecrowComponent(1)).add(new Life(99999, 9999f));
+            engine.addEntity(sc1);
+            Entity sc2 = engine.createEntity();
+            sc2.add(new ScarecrowComponent(2)).add(new Life(99999, 9999f));
+            engine.addEntity(sc2);
+            Entity sc3 = engine.createEntity();
+            sc3.add(new ScarecrowComponent(3)).add(new Life(99999, 9999f));
+            engine.addEntity(sc3);
+
+            sc1.add(new Damaged(100f, player));
+            engine.update(1f / 60f);
+            check(spm.getHits(1) == 1, "Single strike increments scarecrow 1 by exactly 1");
+            sc1.add(new Damaged(100f, player));
+            engine.update(1f / 60f);
+            check(spm.getHits(1) == 0, "Scarecrow 1 wraps 1 -> 0 cleanly");
+            sc1.add(new Damaged(100f, player));
+            engine.update(1f / 60f);
+            check(spm.getHits(1) == 1, "Scarecrow 1 wraps 0 -> 1 cleanly");
+
+            for (int i = 0; i < 2; i++) {
+                sc2.add(new Damaged(100f, player));
+                engine.update(1f / 60f);
+            }
+            check(spm.getHits(2) == 2 && !spm.isSolved(), "Scarecrow 2 reaches 2/2");
+
+            // Map transfer detachScene preserves partial hits (1, 2, 0) without stale ref
+            spm.detachScene();
+            check(spm.getHits(1) == 1 && spm.getHits(2) == 2 && spm.getHits(3) == 0 && !spm.isSolved(),
+                "detachScene preserves partial scarecrow progress across map transfers");
+            spm.registerSilverCup(hiddenCup, engine);
+            check(!cupBody.isActive(), "Unresolved cup stays hidden after re-registering");
+
+            for (int i = 0; i < 3; i++) {
+                sc3.add(new Damaged(100f, player));
+                engine.update(1f / 60f);
+            }
+            check(spm.isSolved() && cupBody.isActive() && Graphic.MAPPER.get(hiddenCup).getColor().a == 1f,
+                "Solving 1/2/3 reveals and activates Silver Cup");
+
+            // Solved-but-unclaimed cup survives map transfer detach + re-register
+            spm.detachScene();
+            Graphic.MAPPER.get(hiddenCup).getColor().a = 0f;
+            cupBody.setActive(false);
+            spm.registerSilverCup(hiddenCup, engine);
+            check(spm.isSolved() && !spm.isSilverCupCollected() && cupBody.isActive()
+                && Graphic.MAPPER.get(hiddenCup).getColor().a == 1f,
+                "Solved but unclaimed Silver Cup remains visible and active after revisit");
+
+            // Now E collects revealed cup and clears entity ref (no stale reference!)
+            tapKey(kc, engine, Input.Keys.E);
+            check(inv.getItemCount(Item.Type.SILVER_CUP) == 1 && spm.isSilverCupCollected()
+                && !engine.getEntities().contains(hiddenCup, true),
+                "Revealed Silver Cup collected via E and removed");
+
+            // Revisit Jungle 2 after collecting cup: newly loaded map cup is removed (no duplicate farm)
+            Entity revisitCup = engine.createEntity();
+            revisitCup.add(new Npc("silvercup", new String[0]))
+                .add(new Graphic(null, com.badlogic.gdx.graphics.Color.WHITE.cpy()))
+                .add(new Transform(new Vector2(10.2f, 10f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            engine.addEntity(revisitCup);
+            spm.registerSilverCup(revisitCup, engine);
+            check(!engine.getEntities().contains(revisitCup, true),
+                "Already-claimed Silver Cup is removed on Jungle 2 revisit (no duplicate farming)");
+
+            // 3. Jungle 3 chests: trap chest recoverable + real Silver Key chest non-repeatable
+            Entity trapChest = engine.createEntity();
+            trapChest.add(new Chest(null, null, "TRAP", 2f))
+                .add(new Transform(new Vector2(10.2f, 10f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            engine.addEntity(trapChest);
+            tapKey(kc, engine, Input.Keys.E);
+            engine.update(1f / 60f);
+            check(Chest.MAPPER.get(trapChest).isOpen() && life.getLife() == 18f,
+                "Jungle 3 trap chest deals 2 recoverable HP damage");
+            engine.removeEntity(trapChest);
+
+            Entity keyChest = engine.createEntity();
+            com.badlogic.gdx.maps.MapObject chestObj = new com.badlogic.gdx.maps.MapObject();
+            chestObj.setName("chest1");
+            keyChest.add(new Chest(null, null, "SILVER_KEY", 0f))
+                .add(new Tiled(chestObj, 948))
+                .add(new Transform(new Vector2(10.2f, 10f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            engine.addEntity(keyChest);
+            tapKey(kc, engine, Input.Keys.E);
+            check(Chest.MAPPER.get(keyChest).isOpen() && inv.getItemCount(Item.Type.SILVER_KEY) == 1
+                && qm.isForestKeyCollected(),
+                "Jungle 3 chest1 grants Silver Key and marks forestKeyCollected");
+
+            // Revisit Jungle 3: chest1 marked open on enter so Silver Key cannot be farmed
+            Chest.MAPPER.get(keyChest).setOpen(false);
+            qm.onEnterMap("JUNGLEMAP3", player);
+            check(Chest.MAPPER.get(keyChest).isOpen(),
+                "Revisit to Jungle 3 marks chest1 open so Silver Key cannot be farmed");
+            engine.removeEntity(keyChest);
+
+            // 4. Forest Spirit hand-in with early relics: 7 -> 8 -> 9 (1 key, 25 coins preserved) -> 10
+            Entity spirit = addNpc(engine, "Forest_Spirit", 10.3f, 10f);
+            qm.onTalkToNpc(spirit, player);
+            check(qm.getStage() == 8 && inv.getItemCount(Item.Type.SILVER_COIN) == 1,
+                "Talking to Forest Spirit after early relic collection advances Stage 7 -> 8 keeping relics");
+
+            qm.onTalkToNpc(spirit, player);
+            check(qm.getStage() == 9, "Handing all 3 silver relics advances Stage 8 -> 9");
+            check(inv.getItemCount(Item.Type.SILVER_COIN) == 0
+                && inv.getItemCount(Item.Type.SILVER_CUP) == 0
+                && inv.getItemCount(Item.Type.SILVER_KEY) == 0
+                && inv.getItemCount(Item.Type.COIN) == 25,
+                "Single hand-in consumes 1 of each relic and preserves all 25 unrelated coins");
+            check(countItemsOfType(engine, Item.Type.GOLD_KEY) == 1,
+                "Exactly one physical Golden Key spawned beside Forest Spirit");
+
+            // Repeated Spirit talk / revisit at Stage 9 never duplicates Golden Key
+            qm.onTalkToNpc(spirit, player);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(countItemsOfType(engine, Item.Type.GOLD_KEY) == 1,
+                "Repeated Spirit talk/revisit at Stage 9 never duplicates Golden Key");
+
+            // Pick up Golden Key via E -> Stage 10, no double pickup
+            Entity goldKey = findItemOfType(engine, Item.Type.GOLD_KEY);
+            Transform gkT = Transform.MAPPER.get(goldKey);
+            Transform.MAPPER.get(player).getPosition().set(gkT.getPosition());
+            tapKey(kc, engine, Input.Keys.E);
+            check(inv.getItemCount(Item.Type.GOLD_KEY) == 1 && qm.getStage() == 10,
+                "Picking up Golden Key advances Stage 9 -> 10 with exactly 1 Golden Key");
+            check(countItemsOfType(engine, Item.Type.GOLD_KEY) == 0, "Golden Key entity removed after pickup");
+
+            // 5. Return to Chief -> Stage 11 (+30 coins -> 55, 1 shard) -> pickup -> Stage 12 -> North gate allowed
+            Entity chief = addNpc(engine, "truong_lang", 35f, 35f);
+            qm.onTalkToNpc(chief, player);
+            check(qm.getStage() == 11 && inv.getItemCount(Item.Type.COIN) == 55
+                && countItemsOfType(engine, Item.Type.MAGIC_SHARD) == 1,
+                "Chief at Stage 10 awards +30 coins (total 55) and 1 Magic Shard");
+            Entity shard = findItemOfType(engine, Item.Type.MAGIC_SHARD);
+            Item.MAPPER.get(shard).setCollectedBy(player);
+            engine.update(1f / 60f);
+            check(qm.getStage() == 12 && inv.getItemCount(Item.Type.MAGIC_SHARD) == 1,
+                "Magic Shard pickup advances Stage 11 -> 12");
+            check(GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.ICEMAP1, inv, 12),
+                "North portal to ICEMAP1 opens at Stage 12 with Magic Shard");
+        } finally {
+            qm.setConfigurator(null);
+            qm.reset();
+            spm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+            world.dispose();
+        }
+    }
+
+    private static void testN3FPersistenceAndLegacySaves(Path dir) throws IOException {
+        Files.createDirectories(dir);
+        Path savePath = dir.resolve("save.json");
+        SaveService service = new SaveService(savePath);
+
+        // 1. Round-trip partial scarecrow counters + silver coin + unrelated money
+        SaveData partial = validSave(MapAsset.JUNGLEMAP2, 6f, 8f, 18f, 20f);
+        partial.questStage = 8;
+        partial.playerCoins = 12;
+        partial.playerSilverCoins = 1;
+        partial.scarecrowHits1 = 1;
+        partial.scarecrowHits2 = 2;
+        partial.scarecrowHits3 = 0;
+        partial.scarecrowSolved = false;
+        partial.forestCoinCollected = true;
+        partial.forestCupCollected = false;
+        partial.forestKeyCollected = false;
+        partial.hasForestTrialState = true;
+        check(service.save(partial), "Save partial forest trial progress succeeds");
+
+        SaveService.LoadResult partialRes = service.loadResult();
+        check(partialRes.isSuccess(), "Reload partial forest trial save succeeds");
+        SaveData loadedPartial = partialRes.getData();
+        check(loadedPartial.playerCoins == 12 && loadedPartial.playerSilverCoins == 1
+            && loadedPartial.scarecrowHits1 == 1 && loadedPartial.scarecrowHits2 == 2
+            && loadedPartial.scarecrowHits3 == 0 && !loadedPartial.scarecrowSolved
+            && loadedPartial.forestCoinCollected && !loadedPartial.forestCupCollected
+            && !loadedPartial.forestKeyCollected && !loadedPartial.legacyCoinRelicEligible,
+            "Partial forest trial fields round-trip accurately without enabling legacy coin fallback");
+
+        // 2. Round-trip solved-but-unclaimed Silver Cup
+        SaveData solvedUnclaimed = validSave(MapAsset.JUNGLEMAP2, 11f, 7f, 20f, 20f);
+        solvedUnclaimed.questStage = 8;
+        solvedUnclaimed.scarecrowHits1 = 1;
+        solvedUnclaimed.scarecrowHits2 = 2;
+        solvedUnclaimed.scarecrowHits3 = 3;
+        solvedUnclaimed.scarecrowSolved = true;
+        solvedUnclaimed.forestCupCollected = false;
+        solvedUnclaimed.hasForestTrialState = true;
+        check(service.save(solvedUnclaimed), "Save solved-but-unclaimed Silver Cup succeeds");
+        SaveData loadedSolved = service.load();
+        check(loadedSolved != null && loadedSolved.scarecrowSolved && !loadedSolved.forestCupCollected
+            && loadedSolved.scarecrowHits1 == 1 && loadedSolved.scarecrowHits2 == 2 && loadedSolved.scarecrowHits3 == 3,
+            "Solved-but-unclaimed Silver Cup persists accurately across save/reload");
+
+        // 3. Bounds validation on new fields
+        SaveService.LoadResult clampedRes = SaveService.parseAndValidate(
+            "{\"mapName\":\"JUNGLEMAP2\",\"playerHp\":20,\"playerMaxHp\":20,\"questStage\":8,"
+                + "\"scarecrowHits1\":9,\"scarecrowHits2\":-3,\"scarecrowHits3\":99,\"playerSilverCoins\":-5}");
+        check(clampedRes.isSuccess(), "Out-of-range numeric scarecrow hits clamp safely");
+        SaveData clamped = clampedRes.getData();
+        check(clamped.scarecrowHits1 == 1 && clamped.scarecrowHits2 == 0 && clamped.scarecrowHits3 == 3
+            && clamped.playerSilverCoins == 0,
+            "Scarecrow hits clamped to 0..1 / 0..2 / 0..3 and negative silver coins clamped to 0");
+        check(SaveService.parseAndValidate("{\"mapName\":\"JUNGLEMAP2\",\"playerHp\":20,\"scarecrowHits1\":\"bad\"}")
+            .getStatus() == SaveService.LoadStatus.MALFORMED,
+            "Non-numeric scarecrowHits1 rejected as MALFORMED");
+
+        // 4. Legacy Stage 6 save with 20 unrelated coins MUST NOT qualify as Silver Coin in forest
+        SaveService.LoadResult legacyStage6 = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerX\":10,\"playerY\":10,\"playerHp\":20,\"playerMaxHp\":20,"
+                + "\"questStage\":6,\"playerCoins\":20,\"playerJungleMapKeys\":1}");
+        check(legacyStage6.isSuccess() && !legacyStage6.getData().legacyCoinRelicEligible
+            && legacyStage6.getData().playerCoins == 20,
+            "Legacy stage 6 save keeps 20 coins as unrelated money without free coin relic credit");
+
+        // 5. Legacy Stage 8 save carrying relics (playerCoins=15, playerSilverCups=1, playerSilverKeys=1)
+        SaveService.LoadResult legacyStage8 = SaveService.parseAndValidate(
+            "{\"mapName\":\"JUNGLEMAP1\",\"playerX\":7,\"playerY\":7,\"playerHp\":20,\"playerMaxHp\":20,"
+                + "\"questStage\":8,\"playerCoins\":15,\"playerSilverCups\":1,\"playerSilverKeys\":1}");
+        check(legacyStage8.isSuccess() && legacyStage8.getData().legacyCoinRelicEligible
+            && legacyStage8.getData().forestCupCollected && legacyStage8.getData().forestKeyCollected
+            && legacyStage8.getData().scarecrowSolved,
+            "Legacy stage 8 carried-relic save enables legacy coin fallback and prevents duplicate cup/key farm");
+
+        World world = new World(Vector2.Zero, true);
+        Engine engine = new Engine();
+        QuestManager qm = QuestManager.INSTANCE;
+        ScarecrowPuzzleManager spm = ScarecrowPuzzleManager.INSTANCE;
+        try {
+            TiledAshleyConfigurator cfg = new TiledAshleyConfigurator(engine, world, null);
+            qm.reset();
+            spm.reset();
+            qm.setConfigurator(cfg);
+
+            Entity player = createTestPlayer(engine, 7f, 7f);
+            Entity spirit = addNpc(engine, "Forest_Spirit", 7.5f, 7f);
+            Inventory inv = Inventory.MAPPER.get(player);
+
+            // Apply legacy stage 8 carried relics
+            SaveData l8 = legacyStage8.getData();
+            inv.setItemCount(Item.Type.COIN, l8.playerCoins);
+            inv.setItemCount(Item.Type.SILVER_CUP, l8.playerSilverCups);
+            inv.setItemCount(Item.Type.SILVER_KEY, l8.playerSilverKeys);
+            qm.restoreState(l8.questStage, 4);
+            qm.restoreForestTrialState(l8.forestCoinCollected, l8.forestCupCollected,
+                l8.forestKeyCollected, l8.legacyCoinRelicEligible);
+            qm.onTalkToNpc(spirit, player);
+            check(qm.getStage() == 9 && inv.getItemCount(Item.Type.COIN) == 14
+                && inv.getItemCount(Item.Type.SILVER_CUP) == 0 && inv.getItemCount(Item.Type.SILVER_KEY) == 0
+                && countItemsOfType(engine, Item.Type.GOLD_KEY) == 1,
+                "Legacy stage 8 carried relics hand in once, preserve 14 unrelated coins, spawn 1 Gold Key");
+
+            // 6. Legacy Stage 8 save with pre-owned GOLD_KEY -> advances to Stage 10 without duplicate key or coin loss
+            removeAllPickups(engine);
+            SaveService.LoadResult legacyPreKey = SaveService.parseAndValidate(
+                "{\"mapName\":\"JUNGLEMAP1\",\"playerX\":7,\"playerY\":7,\"playerHp\":20,\"playerMaxHp\":20,"
+                    + "\"questStage\":8,\"playerCoins\":10,\"playerGoldKeys\":1}");
+            check(legacyPreKey.isSuccess(), "Legacy stage 8 pre-owned Gold Key save loads cleanly");
+            inv.setItemCount(Item.Type.COIN, 10);
+            inv.setItemCount(Item.Type.SILVER_COIN, 0);
+            inv.setItemCount(Item.Type.SILVER_CUP, 0);
+            inv.setItemCount(Item.Type.SILVER_KEY, 0);
+            inv.setItemCount(Item.Type.GOLD_KEY, 1);
+            qm.restoreState(8, 4);
+            qm.restoreForestTrialState(false, false, false, legacyPreKey.getData().legacyCoinRelicEligible);
+            qm.onTalkToNpc(spirit, player);
+            check(qm.getStage() == 10 && inv.getItemCount(Item.Type.GOLD_KEY) == 1
+                && inv.getItemCount(Item.Type.COIN) == 10 && countItemsOfType(engine, Item.Type.GOLD_KEY) == 0,
+                "Legacy stage 8 pre-owned Gold Key advances to Stage 10 with no duplicate key and coins untouched");
+
+            // 7. Legacy Stage 9 unclaimed physical reward -> spawns 1 Gold Key on enter, no relic farming
+            removeAllPickups(engine);
+            SaveService.LoadResult legacyStage9Unclaimed = SaveService.parseAndValidate(
+                "{\"mapName\":\"JUNGLEMAP1\",\"playerX\":7,\"playerY\":7,\"playerHp\":20,\"playerMaxHp\":20,"
+                    + "\"questStage\":9,\"playerGoldKeys\":0}");
+            check(legacyStage9Unclaimed.isSuccess() && legacyStage9Unclaimed.getData().forestCoinCollected
+                && legacyStage9Unclaimed.getData().forestCupCollected && legacyStage9Unclaimed.getData().forestKeyCollected,
+                "Legacy stage 9 unclaimed save marks trials complete");
+            inv.setItemCount(Item.Type.GOLD_KEY, 0);
+            qm.restoreState(9, 4);
+            qm.restoreForestTrialState(true, true, true, false);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(qm.getStage() == 9 && countItemsOfType(engine, Item.Type.GOLD_KEY) == 1,
+                "Legacy stage 9 unclaimed reward spawns 1 physical Gold Key on JUNGLEMAP1 enter");
+
+            // 8. Legacy Stage 9 save with pre-owned GOLD_KEY -> advances to Stage 10 on enter without duplicate key
+            removeAllPickups(engine);
+            inv.setItemCount(Item.Type.GOLD_KEY, 1);
+            qm.restoreState(9, 4);
+            qm.restoreForestTrialState(true, true, true, false);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(qm.getStage() == 10 && countItemsOfType(engine, Item.Type.GOLD_KEY) == 0,
+                "Legacy stage 9 with pre-owned Gold Key advances immediately to Stage 10 with no duplicate key");
+
+            // 9. New Game reset clears all forest trial & scarecrow state
+            qm.reset();
+            spm.reset();
+            check(!qm.isForestCoinCollected() && !qm.isForestCupCollected() && !qm.isForestKeyCollected()
+                && !qm.isLegacyCoinRelicEligible() && !spm.isSolved() && !spm.isSilverCupCollected()
+                && spm.getHits(1) == 0 && spm.getHits(2) == 0 && spm.getHits(3) == 0,
+                "New Game reset clears all forest trial and scarecrow state cleanly");
+        } finally {
+            qm.setConfigurator(null);
+            qm.reset();
+            spm.reset();
+            world.dispose();
+        }
     }
 
     private static SaveData validSave(MapAsset map, float x, float y, float hp, float maxHp) {

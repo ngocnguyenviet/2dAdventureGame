@@ -56,12 +56,14 @@ public class SaveService {
     private static final String TAG = "SaveService";
     private static final Set<String> KNOWN_KEYS = Set.of(
         "playerX", "playerY", "playerHp", "playerMaxHp", "playerXp", "playerLevel",
-        "mapName", "playerPotions", "playerCoins", "playerKeys", "playerGoldKeys",
+        "mapName", "playerPotions", "playerCoins", "playerSilverCoins", "playerKeys", "playerGoldKeys",
         "playerSilverKeys", "playerSoothingHerbs", "playerJungleMapKeys",
         "playerSilverCups", "playerHeartContainers", "playerLaurelLeaves", "playerMagicShards",
         "playerFrostOres", "playerFishingRods", "playerSacredWaters", "playerFrozenHearts",
         "questStage", "slimesDefeated", "villageInvestigationStage", "unlockedWeapons", "currentWeaponIndex",
-        "respawnTimes", "frostOreCount", "hasSacredSpringWater", "hasFrozenHeart", "fishingRodSpawned"
+        "respawnTimes", "frostOreCount", "hasSacredSpringWater", "hasFrozenHeart", "fishingRodSpawned",
+        "scarecrowHits1", "scarecrowHits2", "scarecrowHits3", "scarecrowSolved",
+        "forestCoinCollected", "forestCupCollected", "forestKeyCollected", "legacyCoinRelicEligible"
     );
 
     private final Path explicitPath;
@@ -305,6 +307,8 @@ public class SaveService {
 
             data.playerPotions = readOptionalIntOrZero(root, "playerPotions");
             data.playerCoins = readOptionalIntOrZero(root, "playerCoins");
+            Integer silverCoins = readOptionalInt(root, "playerSilverCoins");
+            data.playerSilverCoins = silverCoins != null ? silverCoins : 0;
             data.playerKeys = readOptionalIntOrZero(root, "playerKeys");
             data.playerGoldKeys = readOptionalIntOrZero(root, "playerGoldKeys");
             data.playerSilverKeys = readOptionalIntOrZero(root, "playerSilverKeys");
@@ -336,6 +340,26 @@ public class SaveService {
             data.hasSacredSpringWater = readOptionalBooleanOrFalse(root, "hasSacredSpringWater");
             data.hasFrozenHeart = readOptionalBooleanOrFalse(root, "hasFrozenHeart");
             data.fishingRodSpawned = readOptionalBooleanOrFalse(root, "fishingRodSpawned");
+
+            Integer sc1 = readOptionalInt(root, "scarecrowHits1");
+            Integer sc2 = readOptionalInt(root, "scarecrowHits2");
+            Integer sc3 = readOptionalInt(root, "scarecrowHits3");
+            boolean hasScSolved = root.has("scarecrowSolved") && !root.get("scarecrowSolved").isNull();
+            boolean hasFCoin = root.has("forestCoinCollected") && !root.get("forestCoinCollected").isNull();
+            boolean hasFCup = root.has("forestCupCollected") && !root.get("forestCupCollected").isNull();
+            boolean hasFKey = root.has("forestKeyCollected") && !root.get("forestKeyCollected").isNull();
+            boolean hasLegacyCoin = root.has("legacyCoinRelicEligible") && !root.get("legacyCoinRelicEligible").isNull();
+
+            data.scarecrowHits1 = sc1 != null ? sc1 : 0;
+            data.scarecrowHits2 = sc2 != null ? sc2 : 0;
+            data.scarecrowHits3 = sc3 != null ? sc3 : 0;
+            data.scarecrowSolved = readOptionalBooleanOrFalse(root, "scarecrowSolved");
+            data.forestCoinCollected = readOptionalBooleanOrFalse(root, "forestCoinCollected");
+            data.forestCupCollected = readOptionalBooleanOrFalse(root, "forestCupCollected");
+            data.forestKeyCollected = readOptionalBooleanOrFalse(root, "forestKeyCollected");
+            data.legacyCoinRelicEligible = readOptionalBooleanOrFalse(root, "legacyCoinRelicEligible");
+            data.hasForestTrialState = silverCoins != null || sc1 != null || sc2 != null || sc3 != null
+                || hasScSolved || hasFCoin || hasFCup || hasFKey || hasLegacyCoin;
 
             MapAsset resolvedMap = normalizeInPlace(data);
             return LoadResult.ok(data, resolvedMap);
@@ -392,6 +416,7 @@ public class SaveService {
 
         data.playerPotions = clampInt(data.playerPotions, 0, MAX_ITEM_COUNT);
         data.playerCoins = clampInt(data.playerCoins, 0, MAX_ITEM_COUNT);
+        data.playerSilverCoins = clampInt(data.playerSilverCoins, 0, MAX_ITEM_COUNT);
         data.playerKeys = clampInt(data.playerKeys, 0, MAX_ITEM_COUNT);
         data.playerGoldKeys = clampInt(data.playerGoldKeys, 0, MAX_ITEM_COUNT);
         data.playerSilverKeys = clampInt(data.playerSilverKeys, 0, MAX_ITEM_COUNT);
@@ -419,6 +444,59 @@ public class SaveService {
         } else {
             data.villageInvestigationStage = clampInt(
                 data.villageInvestigationStage, 0, MAX_VILLAGE_INVESTIGATION_STAGE);
+        }
+
+        data.scarecrowHits1 = clampInt(data.scarecrowHits1, 0, 1);
+        data.scarecrowHits2 = clampInt(data.scarecrowHits2, 0, 2);
+        data.scarecrowHits3 = clampInt(data.scarecrowHits3, 0, 3);
+
+        if (!data.hasForestTrialState) {
+            // Preserve valid pre-N3F legacy saves (carried relics, post-trial stages)
+            if (data.questStage >= 9) {
+                data.forestCoinCollected = true;
+                data.forestCupCollected = true;
+                data.forestKeyCollected = true;
+                data.scarecrowSolved = true;
+                data.legacyCoinRelicEligible = false;
+            } else {
+                if (data.playerSilverCups > 0) {
+                    data.forestCupCollected = true;
+                    data.scarecrowSolved = true;
+                }
+                if (data.playerSilverKeys > 0) {
+                    data.forestKeyCollected = true;
+                }
+                data.legacyCoinRelicEligible = (data.questStage == 7 || data.questStage == 8)
+                    && data.playerSilverCoins == 0
+                    && data.playerCoins >= 1;
+            }
+        } else {
+            if (data.questStage < 7 || data.questStage >= 9 || data.playerSilverCoins > 0 || data.forestCoinCollected) {
+                data.legacyCoinRelicEligible = false;
+            } else if (data.playerCoins <= 0) {
+                data.legacyCoinRelicEligible = false;
+            }
+        }
+
+        if (data.playerSilverCoins > 0) {
+            data.forestCoinCollected = true;
+        }
+        if (data.playerSilverCups > 0) {
+            data.forestCupCollected = true;
+        }
+        if (data.playerSilverKeys > 0) {
+            data.forestKeyCollected = true;
+        }
+        if (data.forestCupCollected) {
+            data.scarecrowSolved = true;
+        }
+        if (data.scarecrowHits1 == 1 && data.scarecrowHits2 == 2 && data.scarecrowHits3 == 3) {
+            data.scarecrowSolved = true;
+        }
+        if (data.scarecrowSolved) {
+            data.scarecrowHits1 = 1;
+            data.scarecrowHits2 = 2;
+            data.scarecrowHits3 = 3;
         }
 
         Map<String, Long> normalizedRespawns = new LinkedHashMap<>();
@@ -481,6 +559,7 @@ public class SaveService {
         copy.mapName = src.mapName;
         copy.playerPotions = src.playerPotions;
         copy.playerCoins = src.playerCoins;
+        copy.playerSilverCoins = src.playerSilverCoins;
         copy.playerKeys = src.playerKeys;
         copy.playerGoldKeys = src.playerGoldKeys;
         copy.playerSilverKeys = src.playerSilverKeys;
@@ -505,6 +584,15 @@ public class SaveService {
         copy.hasSacredSpringWater = src.hasSacredSpringWater;
         copy.hasFrozenHeart = src.hasFrozenHeart;
         copy.fishingRodSpawned = src.fishingRodSpawned;
+        copy.scarecrowHits1 = src.scarecrowHits1;
+        copy.scarecrowHits2 = src.scarecrowHits2;
+        copy.scarecrowHits3 = src.scarecrowHits3;
+        copy.scarecrowSolved = src.scarecrowSolved;
+        copy.forestCoinCollected = src.forestCoinCollected;
+        copy.forestCupCollected = src.forestCupCollected;
+        copy.forestKeyCollected = src.forestKeyCollected;
+        copy.legacyCoinRelicEligible = src.legacyCoinRelicEligible;
+        copy.hasForestTrialState = true;
         copy.hasValidPosition = src.hasValidPosition;
         normalizeInPlace(copy);
         return copy;
@@ -631,6 +719,7 @@ public class SaveService {
         writer.name("mapName").value(data.mapName);
         writer.name("playerPotions").value(data.playerPotions);
         writer.name("playerCoins").value(data.playerCoins);
+        writer.name("playerSilverCoins").value(data.playerSilverCoins);
         writer.name("playerKeys").value(data.playerKeys);
         writer.name("playerGoldKeys").value(data.playerGoldKeys);
         writer.name("playerSilverKeys").value(data.playerSilverKeys);
@@ -664,6 +753,14 @@ public class SaveService {
         writer.name("hasSacredSpringWater").value(data.hasSacredSpringWater);
         writer.name("hasFrozenHeart").value(data.hasFrozenHeart);
         writer.name("fishingRodSpawned").value(data.fishingRodSpawned);
+        writer.name("scarecrowHits1").value(data.scarecrowHits1);
+        writer.name("scarecrowHits2").value(data.scarecrowHits2);
+        writer.name("scarecrowHits3").value(data.scarecrowHits3);
+        writer.name("scarecrowSolved").value(data.scarecrowSolved);
+        writer.name("forestCoinCollected").value(data.forestCoinCollected);
+        writer.name("forestCupCollected").value(data.forestCupCollected);
+        writer.name("forestKeyCollected").value(data.forestKeyCollected);
+        writer.name("legacyCoinRelicEligible").value(data.legacyCoinRelicEligible);
         writer.pop();
         writer.flush();
         return sw.toString();

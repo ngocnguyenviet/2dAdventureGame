@@ -37,7 +37,7 @@
   </object>
   <object id="5" gid="847" x="191.941" y="47.7497" width="16" height="16">
    <properties>
-    <property name="dialogue" value="Eyes can deceive, ears can mistake, but the heart never lies. The key is only granted to those who listen to the sound of truth."/>
+    <property name="dialogue" value="Trial of Truth: Three chests rest in this grove, yet two spring traps.|Two false chests share one side of the clearing. Seek the lone chest with no companion on its side."/>
    </properties>
   </object>
   <object id="12" name="chest3" gid="948" x="367" y="209.333" width="16" height="16">
@@ -64,7 +64,7 @@
   <object id="15" gid="840" x="319.667" y="72.3333" width="16" height="16"/>
   <object id="16" gid="840" x="385" y="97" width="16" height="16"/>
   <object id="17" gid="840" x="259.333" y="77.6667" width="16" height="16"/>
-  <object id="18" gid="840" x="357.667" y="264" width="16" height="16"/>
+  <object id="18" gid="840" x="312" y="118" width="16" height="16"/>
  </objectgroup>
  <layer id="6" name="fore1" width="27" height="15">
   <data encoding="base64" compression="zlib">

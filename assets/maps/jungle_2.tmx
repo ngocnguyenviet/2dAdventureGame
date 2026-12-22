@@ -49,7 +49,7 @@
   <object id="20" name="scarecrow_3" gid="824" x="209.182" y="51.9718" width="32" height="32"/>
   <object id="23" type="Object" gid="844" x="127.547" y="42.1848" width="16" height="16">
    <properties>
-    <property name="dialogue" value="The strong use swords, the wise use their minds. Look upon nature’s creations to correct these motionless figures."/>
+    <property name="dialogue" value="Trial of Wisdom: Strike a scarecrow with Space to raise its mark. Extra hits wrap to zero.|Begin with one at the southernmost figure and climb by one as you move north.|When all three align, the Silver Cup reveals itself in the clearing."/>
    </properties>
   </object>
   <object id="24" gid="846" x="180.333" y="122.667" width="9" height="11"/>

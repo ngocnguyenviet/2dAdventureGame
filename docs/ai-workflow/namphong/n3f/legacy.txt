@@ -1,0 +1,5 @@
+[frame=0049 step=01] PASS: Legacy stage-8 save loaded on JUNGLEMAP1 with carried relics
+[frame=0060 step=03] PASS: Legacy stage-8 hand-in succeeded preserving 11 unrelated coins and spawning Gold Key
+[frame=0082 step=05] PASS: Retry after death restored stage-9 checkpoint with unclaimed physical Gold Key and 11 coins
+[frame=0095 step=07] PASS: New Game cleanly reset stage, inventory, and scarecrow puzzle state
+[frame=0095 step=07] LEGACY + RETRY + NEW GAME WALKTHROUGH COMPLETE!

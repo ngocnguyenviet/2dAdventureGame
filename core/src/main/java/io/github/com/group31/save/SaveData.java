@@ -14,6 +14,7 @@ public class SaveData {
     public String mapName;
     public int playerPotions;
     public int playerCoins;
+    public int playerSilverCoins;
     public int playerKeys;
     public int playerGoldKeys;
     public int playerSilverKeys;
@@ -34,6 +35,16 @@ public class SaveData {
     public int currentWeaponIndex;
     public Map<String, Long> respawnTimes = new HashMap<>();
 
+    // Ancient Forest trial tracking fields
+    public int scarecrowHits1;
+    public int scarecrowHits2;
+    public int scarecrowHits3;
+    public boolean scarecrowSolved;
+    public boolean forestCoinCollected;
+    public boolean forestCupCollected;
+    public boolean forestKeyCollected;
+    public boolean legacyCoinRelicEligible;
+
     // Ice World quest tracking fields
     public int frostOreCount;
     public boolean hasSacredSpringWater;
@@ -43,6 +54,7 @@ public class SaveData {
     public transient boolean hasValidPosition;
     public transient boolean hasValidMap;
     public transient boolean hasVillageInvestigationStage;
+    public transient boolean hasForestTrialState;
 
     public SaveData() {
         // Default constructor

@@ -45,6 +45,10 @@ public class QuestManager {
     private boolean hasSacredSpringWater = false;
     private boolean hasFrozenHeart = false;
     private boolean fishingRodSpawned = false;
+    private boolean forestCoinCollected = false;
+    private boolean forestCupCollected = false;
+    private boolean forestKeyCollected = false;
+    private boolean legacyCoinRelicEligible = false;
 
     private QuestManager() {}
 
@@ -59,6 +63,61 @@ public class QuestManager {
     public void setHasFrozenHeart(boolean hasFrozenHeart) { this.hasFrozenHeart = hasFrozenHeart; }
     public boolean isFishingRodSpawned() { return fishingRodSpawned; }
     public void setFishingRodSpawned(boolean fishingRodSpawned) { this.fishingRodSpawned = fishingRodSpawned; }
+
+    public boolean isForestCoinCollected() { return forestCoinCollected; }
+    public boolean isForestCupCollected() { return forestCupCollected; }
+    public boolean isForestKeyCollected() { return forestKeyCollected; }
+    public boolean isLegacyCoinRelicEligible() { return legacyCoinRelicEligible; }
+
+    public void restoreForestTrialState(boolean coinCollected, boolean cupCollected,
+                                        boolean keyCollected, boolean legacyCoinEligible) {
+        boolean pastTrials = currentStage >= 9;
+        this.forestCoinCollected = coinCollected || pastTrials;
+        this.forestCupCollected = cupCollected || pastTrials;
+        this.forestKeyCollected = keyCollected || pastTrials;
+        this.legacyCoinRelicEligible = legacyCoinEligible && !this.forestCoinCollected
+            && (currentStage == 7 || currentStage == 8);
+        updateQuestHUD();
+    }
+
+    public boolean hasForestSilverCoinRelic(Inventory inv) {
+        if (inv == null) return false;
+        if (inv.getItemCount(Item.Type.SILVER_COIN) >= 1) return true;
+        return legacyCoinRelicEligible && inv.getItemCount(Item.Type.COIN) >= 1;
+    }
+
+    public int countForestRelics(Entity playerEntity) {
+        Inventory inv = playerEntity != null ? Inventory.MAPPER.get(playerEntity) : null;
+        return countForestRelics(inv);
+    }
+
+    public int countForestRelics(Inventory inv) {
+        if (inv == null) return 0;
+        int count = 0;
+        if (hasForestSilverCoinRelic(inv)) count++;
+        if (inv.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
+        if (inv.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
+        return count;
+    }
+
+    public void onForestCoinCollected(Entity player) {
+        this.player = player;
+        this.forestCoinCollected = true;
+        this.legacyCoinRelicEligible = false;
+        updateQuestHUD();
+    }
+
+    public void onForestCupCollected(Entity player) {
+        this.player = player;
+        this.forestCupCollected = true;
+        updateQuestHUD();
+    }
+
+    public void onForestKeyCollected(Entity player) {
+        this.player = player;
+        this.forestKeyCollected = true;
+        updateQuestHUD();
+    }
 
     public void setViewModel(GameViewModel viewModel) {
         this.viewModel = viewModel;
@@ -127,6 +186,10 @@ public class QuestManager {
         this.hasSacredSpringWater = false;
         this.hasFrozenHeart = false;
         this.fishingRodSpawned = false;
+        this.forestCoinCollected = false;
+        this.forestCupCollected = false;
+        this.forestKeyCollected = false;
+        this.legacyCoinRelicEligible = false;
         this.player = null;
         updateQuestHUD();
     }
@@ -199,6 +262,14 @@ public class QuestManager {
         this.hasFrozenHeart = hasFrozenHeart;
         this.fishingRodSpawned = fishingRodSpawned;
         this.currentStage = clampedStage;
+        if (clampedStage >= 9) {
+            this.forestCoinCollected = true;
+            this.forestCupCollected = true;
+            this.forestKeyCollected = true;
+            this.legacyCoinRelicEligible = false;
+        } else if (clampedStage < 7) {
+            this.legacyCoinRelicEligible = false;
+        }
         updateQuestHUD();
     }
 
@@ -226,10 +297,10 @@ public class QuestManager {
                 default -> "Enter the Ancient Forest";
             };
         }
-        if (currentStage == 7) return "Secrets of the Forest";
-        if (currentStage == 8) return "The Three Relics";
-        if (currentStage == 9) return "The Golden Key";
-        if (currentStage == 10) return "Report to the Chief";
+        if (currentStage == 7) return "Meet the Forest Spirit";
+        if (currentStage == 8) return "The Three Forest Trials";
+        if (currentStage == 9) return "Claim the Golden Key";
+        if (currentStage == 10) return "Return to the Chief";
         if (currentStage == 11) return "Pick up Magic Shard";
         if (currentStage == 12) return "Enter the Ice Land";
         if (currentStage == 13) return "The Legendary Blacksmith";
@@ -274,23 +345,23 @@ public class QuestManager {
                 default ->
                     "Use the Jungle Pass at the south exit to enter the Ancient Forest and seek the Forest Spirit.";
             };
-            case 7 -> "Meet the Forest Spirit to talk.";
+            case 7 -> "Speak with the Forest Spirit in the first forest grove (press E) to learn how to forge the Golden Key.";
             case 8 -> {
-                int count = 0;
-                if (player != null) {
-                    Inventory inv = Inventory.MAPPER.get(player);
-                    if (inv != null) {
-                        if (inv.getItemCount(Item.Type.COIN) >= 1) count++;
-                        if (inv.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
-                        if (inv.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
-                    }
+                Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
+                boolean hasCoin = hasForestSilverCoinRelic(inv);
+                boolean hasCup = inv != null && inv.getItemCount(Item.Type.SILVER_CUP) >= 1;
+                boolean hasKey = inv != null && inv.getItemCount(Item.Type.SILVER_KEY) >= 1;
+                int count = (hasCoin ? 1 : 0) + (hasCup ? 1 : 0) + (hasKey ? 1 : 0);
+                if (count >= 3) {
+                    yield "All 3 relics gathered (3/3): Silver Coin, Silver Cup, Silver Key. Return to the Forest Spirit in Grove 1.";
                 }
-                yield "Find all 3 objects: coin, silver cup, and silver key (collected: " + count + "/3).";
+                String missing = formatMissingRelics(hasCoin, hasCup, hasKey);
+                yield "Gather 3 relics for the Golden Key (" + count + "/3). Remaining: " + missing + ". Read each Stone Table for clues.";
             }
-            case 9 -> "Pick up the golden key to the right of the Forest Spirit.";
-            case 10 -> "Return to the Village Chief to report and receive further instructions.";
-            case 11 -> "Pick up the Magic Shard next to the Chief.";
-            case 12 -> "Enter the Ice Land through the northern portal.";
+            case 9 -> "Pick up the Golden Key beside the Forest Spirit in the first forest grove.";
+            case 10 -> "Return north to the Village Chief with the Golden Key to report and unlock the Ice Land route.";
+            case 11 -> "Pick up the Magic Shard next to the Village Chief.";
+            case 12 -> "Use the Magic Shard at the northern village portal to enter the Ice Land.";
             case 13 -> "Find the Legendary Blacksmith in the frozen highlands (ice_map3).";
             case 14 -> "Mine 5 Frost-Iron Ore blocks at the Northern Quarry (near the dungeon gate) (collected: " + frostOreCount + "/5).";
             case 15 -> "Help the Fisherman to obtain the Sacred Spring Water.";
@@ -372,7 +443,7 @@ public class QuestManager {
         }
         if (currentStage == 6 && "JUNGLEMAP1".equalsIgnoreCase(mapName)) {
             setStage(7);
-            showFloating("[RAINBOW]Got new quest![]");
+            showFloating("[GOLD]Entered Ancient Forest. Speak with the Forest Spirit![]");
         }
         if (currentStage == 12 && "ICEMAP1".equalsIgnoreCase(mapName)) {
             setStage(13);
@@ -436,8 +507,25 @@ public class QuestManager {
         }
 
         checkWeaponPickup(player);
+        checkGoldKeyPickup(player);
         checkMagicShardPickup(player);
         checkMapEnter(mapName, player);
+
+        if (player != null) {
+            Inventory inv = Inventory.MAPPER.get(player);
+            if (inv != null) {
+                if (inv.getItemCount(Item.Type.SILVER_COIN) > 0) {
+                    forestCoinCollected = true;
+                    legacyCoinRelicEligible = false;
+                }
+                if (inv.getItemCount(Item.Type.SILVER_CUP) > 0) {
+                    forestCupCollected = true;
+                }
+                if (inv.getItemCount(Item.Type.SILVER_KEY) > 0) {
+                    forestKeyCollected = true;
+                }
+            }
+        }
 
         if (configurator != null && player != null) {
             if ("VILLAGE".equalsIgnoreCase(mapName)) {
@@ -454,9 +542,20 @@ public class QuestManager {
                     ensureElderBedsideSample(player);
                 }
             } else if ("JUNGLEMAP1".equalsIgnoreCase(mapName)) {
+                if (forestCoinCollected || currentStage >= 9) {
+                    configurator.removeNpcByName("coin3");
+                }
                 if (currentStage == 9) {
                     Entity spiritEntity = configurator.findNpcByName("Forest_Spirit");
                     ensureUnclaimedGoldKey(spiritEntity, player);
+                }
+            } else if ("JUNGLEMAP2".equalsIgnoreCase(mapName)) {
+                if (forestCupCollected || currentStage >= 9) {
+                    configurator.removeNpcByName("silvercup");
+                }
+            } else if ("JUNGLEMAP3".equalsIgnoreCase(mapName)) {
+                if (forestKeyCollected || currentStage >= 9) {
+                    configurator.markChestOpenByName("chest1");
                 }
             } else if ("ICEMAP2".equalsIgnoreCase(mapName)) {
                 if (currentStage == 18 && !hasSacredSpringWater) {
@@ -610,9 +709,12 @@ public class QuestManager {
 
     public void checkGoldKeyPickup(Entity player) {
         this.player = player;
-        if (currentStage == 9) {
-            setStage(10);
-            showFloating("[RAINBOW]Got new quest![]");
+        if (currentStage == 9 && player != null) {
+            Inventory inv = Inventory.MAPPER.get(player);
+            if (inv != null && inv.getItemCount(Item.Type.GOLD_KEY) > 0) {
+                setStage(10);
+                showFloating("[GOLD]Golden Key claimed! Return north to the Village Chief![]");
+            }
         }
     }
 
@@ -825,11 +927,11 @@ public class QuestManager {
             });
         } else if (currentStage == 8) {
             npc.setDialogue(new String[]{
-                "[IDLE]Pass the Forest Spirit's three trials and gather the Coin, Silver Cup, and Silver Key."
+                "[IDLE]Pass the Forest Spirit's three trials for the Silver Coin, Silver Cup, and Silver Key."
             });
         } else if (currentStage == 9) {
             npc.setDialogue(new String[]{
-                "[IDLE]Pick up the Golden Key from the Forest Spirit and bring it back here."
+                "[IDLE]Pick up the Golden Key beside the Forest Spirit and bring it back here."
             });
         } else if (currentStage == 10) {
             Inventory inv = Inventory.MAPPER.get(player);
@@ -1075,54 +1177,135 @@ public class QuestManager {
     }
 
     private void handleForestSpirit(Npc npc, Entity npcEntity, Entity player) {
-        if (currentStage == 7) {
+        Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
+        boolean alreadyHasGoldKey = inv != null && inv.getItemCount(Item.Type.GOLD_KEY) > 0;
+
+        if (currentStage < 7) {
             npc.setDialogue(new String[]{
-                "[IDLE]Halt, mortal... This forest does not welcome the weak and shallow-minded. You come seeking the guardian relics, do you not?",
-                "[IDLE]Hahaha! Pleading holds no value here. If you wish to claim the Key, the Chalice, and the Coin, you must overcome three trials representing the three virtues of a hero: Courage, Wisdom, and Character.",
-                "[IDLE]Venture deeper inside, the mist shall guide your way."
+                "[IDLE]Speak with your Village Chief and the Monk before attempting the forest trials."
+            });
+            return;
+        }
+
+        if (currentStage == 7) {
+            if (alreadyHasGoldKey) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You already carry the Golden Key that unlocks the sealed cave.",
+                    "[IDLE]Return north to the Village Chief at once to prepare for the journey ahead."
+                });
+                forestCoinCollected = true;
+                forestCupCollected = true;
+                forestKeyCollected = true;
+                legacyCoinRelicEligible = false;
+                setStage(10);
+                showFloating("[GOLD]Golden Key confirmed! Return to the Village Chief![]");
+                return;
+            }
+            npc.setDialogue(new String[]{
+                "[IDLE]Hold, traveler. I sense the village plague on you. The cure lies inside the sealed cave.",
+                "[IDLE]To forge the Golden Key for that seal, pass three trials and bring me three silver relics.",
+                "[IDLE]Claim the Silver Coin here, the Silver Cup in Grove 2, and the Silver Key in Grove 3.",
+                "[IDLE]Read each Stone Table for clues, then return so I can unite them into the Golden Key."
             });
             setStage(8);
+            int earlyCount = countForestRelics(inv);
+            if (earlyCount > 0) {
+                showFloating("[GOLD]Three trials begun (" + earlyCount + "/3 relics already found)![]");
+            } else {
+                showFloating("[GOLD]Read the Stone Tables to gather 3 silver relics![]");
+            }
         } else if (currentStage == 8) {
-            Inventory inv = Inventory.MAPPER.get(player);
-            boolean hasCoin = inv != null && inv.getItemCount(Item.Type.COIN) >= 1;
+            if (alreadyHasGoldKey) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You already carry the Golden Key that unlocks the sealed cave.",
+                    "[IDLE]Return north to the Village Chief at once so he can guide you to the Ice Land."
+                });
+                forestCoinCollected = true;
+                forestCupCollected = true;
+                forestKeyCollected = true;
+                legacyCoinRelicEligible = false;
+                setStage(10);
+                showFloating("[GOLD]Golden Key confirmed! Return to the Village Chief![]");
+                return;
+            }
+
+            boolean hasSilverCoinItem = inv != null && inv.getItemCount(Item.Type.SILVER_COIN) >= 1;
+            boolean hasLegacyCoin = !hasSilverCoinItem && legacyCoinRelicEligible
+                && inv != null && inv.getItemCount(Item.Type.COIN) >= 1;
+            boolean hasCoin = hasSilverCoinItem || hasLegacyCoin;
             boolean hasCup = inv != null && inv.getItemCount(Item.Type.SILVER_CUP) >= 1;
             boolean hasKey = inv != null && inv.getItemCount(Item.Type.SILVER_KEY) >= 1;
 
             if (hasCoin && hasCup && hasKey) {
                 npc.setDialogue(new String[]{
-                    "[IDLE]Impressive, human youth. You possess the Courage to endure, the Wisdom to see through, and the Character to choose wisely. You have gathered all three relics."
+                    "[IDLE]Well proven. Courage, wisdom, and truth are yours, and all three relics shine as one.",
+                    "[IDLE]I unite the Silver Coin, Silver Cup, and Silver Key into the Golden Key for the sealed cave.",
+                    "[IDLE]Take the Golden Key beside me, then return north to the Village Chief."
                 });
-                if (inv != null) {
+                if (hasSilverCoinItem) {
+                    inv.removeItem(Item.Type.SILVER_COIN, 1);
+                } else {
                     inv.removeItem(Item.Type.COIN, 1);
-                    inv.removeItem(Item.Type.SILVER_CUP, 1);
-                    inv.removeItem(Item.Type.SILVER_KEY, 1);
                 }
+                inv.removeItem(Item.Type.SILVER_CUP, 1);
+                inv.removeItem(Item.Type.SILVER_KEY, 1);
+
+                forestCoinCollected = true;
+                forestCupCollected = true;
+                forestKeyCollected = true;
+                legacyCoinRelicEligible = false;
+                io.github.com.group31.puzzle.ScarecrowPuzzleManager.INSTANCE.markSolvedAndClaimed();
+                if (configurator != null) {
+                    configurator.removeNpcByName("coin3");
+                }
+
                 setStage(9);
                 ensureUnclaimedGoldKey(npcEntity, player);
-                if (viewModel != null && inv != null) {
+                if (viewModel != null) {
                     viewModel.updateInventory(inv);
                 }
-                showFloating("[RAINBOW]Got new quest![]");
+                showFloating("[GOLD]Golden Key forged! Pick it up beside the Forest Spirit![]");
             } else {
-                int count = 0;
-                if (hasCoin) count++;
-                if (hasCup) count++;
-                if (hasKey) count++;
+                int count = (hasCoin ? 1 : 0) + (hasCup ? 1 : 0) + (hasKey ? 1 : 0);
+                String missing = formatMissingRelics(hasCoin, hasCup, hasKey);
                 npc.setDialogue(new String[]{
-                    "[IDLE]You have gathered " + count + "/3 relics.",
-                    "[IDLE]Go search the forest for the remaining relics to prove your worth."
+                    "[IDLE]You have gathered " + count + "/3 silver relics for the Golden Key.",
+                    "[IDLE]Still needed: " + missing + ". Read each grove's Stone Table for clues."
                 });
             }
         } else if (currentStage == 9) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Take the Golden Key on the right and return to the village chief."
-            });
-            ensureUnclaimedGoldKey(npcEntity, player);
+            if (alreadyHasGoldKey) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You hold the Golden Key. Return north to the Village Chief at once."
+                });
+                checkGoldKeyPickup(player);
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Pick up the Golden Key beside me, then return north to the Village Chief."
+                });
+                ensureUnclaimedGoldKey(npcEntity, player);
+            }
         } else {
             npc.setDialogue(new String[]{
-                "[IDLE]Return to your village chief. He is waiting for you."
+                "[IDLE]Carry the Golden Key back north to the Village Chief. He is waiting for you."
             });
         }
+    }
+
+    private static String formatMissingRelics(boolean hasCoin, boolean hasCup, boolean hasKey) {
+        StringBuilder sb = new StringBuilder();
+        if (!hasCoin) {
+            sb.append("Silver Coin (Grove 1)");
+        }
+        if (!hasCup) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append("Silver Cup (Grove 2)");
+        }
+        if (!hasKey) {
+            if (sb.length() > 0) sb.append(", ");
+            sb.append("Silver Key (Grove 3)");
+        }
+        return sb.toString();
     }
 
     private void handleBlacksmith(Npc npc, Entity npcEntity, Entity player) {

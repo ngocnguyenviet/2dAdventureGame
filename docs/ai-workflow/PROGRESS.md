@@ -10,7 +10,10 @@
 | N1-R · task_117da2f0e98b | APPROVED | Codex | 17,017 assertions, 12 map loads, native stage 20, checkpoint, fresh game and both stage 10 routes through stage 13 passed. See REVIEW_LOG. |
 | N2 · task_5af1f062a664 and task_fbb943a6bb19 | APPROVED | Antigravity Neon High | Ported b8900cb onto fbbcc7e. Village and house, quest and saved progress, pickups, respawns, gates, HUD and regression checks. Follow-up fixed map IDs. |
 | N2-R · task_b75b2568d464 and D1-R · task_7728aa073c32 | APPROVED | Codex | 19,967 assertions, build, distribution, village to forest, legacy 6 and 20 and 12 map loads. See REVIEW_LOG and namphong/n2. Approval covers the NamPhong adaptation. |
-| N3F | PENDING | Antigravity Neon High, Codex review | Verify the three forest trials, assemble the key and recover rewards across map transitions and saves. |
+| N3F · task_85a9946d8043 | APPROVED | Antigravity Neon High | ctx_5869423017c0 on 09e226f. Implemented three trials, ambushes, saved counters, unique relics and key. Approved with revision 1. |
+| N3F-R · task_51ec267dfa6a | CHANGES_REQUIRED | Codex | Build, 22,452 assertions, scripted stages 6–13 and legacy Retry passed. Correct the HUD overlap, indistinct inventory coin and overly explicit puzzle solutions. Ice remains gated. |
+| N3F revision 1 · task_802de4fd7697 | APPROVED | Antigravity Neon High | ctx_86f5ae4b45e6. Corrected GameView, TextureAsset, three Stone Tables and regressions. |
+| N3F-R after revision 1 · task_51ec267dfa6a | APPROVED | Codex | 22,378 assertions, 161 packaged assets, both desktop routes passed. See namphong/n3f. Sword rendering deferred to W1. |
 | N3I, E1, W1 | PENDING | Antigravity, Codex review | Verify the ice forge, conclude the dungeon, polish weapon interactions in separate gates. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.

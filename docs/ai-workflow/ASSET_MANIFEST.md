@@ -2,6 +2,8 @@
 
 ## NamPhong
 
+N3F reuses single-frame RGBA 16×16 portraits `maps/objects/forest_spirit.png` and `maps/objects/stonetable.png`. Checked both in the packaged game. The existing transparent `maps/objects/SilverCoin.png` (6×6, objects.tsx local ID 28) is the relic. `maps/objects/coin.png` and atlas region `coin/coin` (7×7) represent money. The cup uses `maps/objects/SilverCup.png` (9×11, local ID 29). Use nearest filtering. A tinted gold icon alone was insufficient in review.
+
 N1 retained the original runtime atlas, NPC portraits, map object sheet and item definitions. The winter menu is integrated. The 160 packaged assets exclude the seven unchanged chest previews under assets_raw/previews/chests. The counts in the original main inventory below describe the earlier source branch.
 
 N2 uses the village art below and the existing single-frame RGBA portraits `ui/npc_faceset/monk.png`, `old_man.png` and `villager.png` in the same directory (38×38 each). Visually inspected together with `maps/objects/monk.png`, `old_man.png` and `villager.png` (32×32). Use objects.tsx local tile IDs 13, 10 and 11 respectively. Preserve this branch's GIDs for the Chief, Hunter, herbs, slimes and checkpoints. Rebase any copied tile layers by TSX name and local tile ID.

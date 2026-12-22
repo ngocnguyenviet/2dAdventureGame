@@ -175,7 +175,7 @@ public class GameScreen extends ScreenAdapter {
         this.blockedPortalNoticeCooldown = 0f;
         this.lastBlockedPortalTarget = null;
 
-        ScarecrowPuzzleManager.INSTANCE.reset();
+        ScarecrowPuzzleManager.INSTANCE.detachScene();
         disposeGameView();
         this.viewModel.clearPropertyChanges();
         this.game.setInputProcessors(stage, keyboardController);
@@ -239,21 +239,23 @@ public class GameScreen extends ScreenAdapter {
 
         TiledMap startMap = this.tiledService.loadMap(startMapAsset);
         this.tiledService.setMap(startMap);
-        checkMapPuzzleSetup(startMapAsset);
 
         Entity player = findPlayerEntity();
         if (loadedData != null && player != null) {
             restorePlayerState(player, loadedData, startMap, startMapAsset, true);
+            checkMapPuzzleSetup(startMapAsset);
             CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
             if (cameraSystem != null) {
                 cameraSystem.setMap(startMap);
             }
         } else {
+            ScarecrowPuzzleManager.INSTANCE.reset();
             QuestManager.INSTANCE.setViewModel(viewModel);
             QuestManager.INSTANCE.reset();
             if (player != null) {
                 QuestManager.INSTANCE.setPlayer(player);
                 QuestManager.INSTANCE.onEnterMap(startMapAsset.name(), player);
+                checkMapPuzzleSetup(startMapAsset);
                 syncHudFromPlayer(player);
                 CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
                 if (cameraSystem != null) {
@@ -269,6 +271,8 @@ public class GameScreen extends ScreenAdapter {
                             transform.getPosition().x, transform.getPosition().y + 1f);
                     }
                 }
+            } else {
+                checkMapPuzzleSetup(startMapAsset);
             }
         }
     }
@@ -367,7 +371,7 @@ public class GameScreen extends ScreenAdapter {
             saveLivingCheckpoint(player, currentMapAsset());
         }
 
-        ScarecrowPuzzleManager.INSTANCE.reset();
+        ScarecrowPuzzleManager.INSTANCE.detachScene();
         ScarecrowPuzzleManager.INSTANCE.setViewModel(null);
         this.viewModel.clearPropertyChanges();
         resetInputAndModalState(false);
@@ -516,17 +520,17 @@ public class GameScreen extends ScreenAdapter {
                 // 1. Capture live player snapshot before clearing entities
                 SaveData snapshot = capturePlayerSnapshot(currentPlayer, currentMapAsset());
 
-                // 2. Reset input/modal/NPC/dash/checkpoint state and clear current map entities
+                // 2. Reset input/modal/NPC/dash/checkpoint state, detach puzzle scene refs, and clear current map entities
                 this.lastCheckpointRect = null;
+                ScarecrowPuzzleManager.INSTANCE.detachScene();
                 resetInputAndModalState(true);
                 engine.removeAllEntities();
 
                 // 3. Load and activate destination map
                 TiledMap newMap = tiledService.loadMap(targetMapAsset);
                 tiledService.setMap(newMap);
-                checkMapPuzzleSetup(targetMapAsset);
 
-                // 4. Place destination player, restore state, run quest checks after inventory, then save checkpoint
+                // 4. Place destination player, restore state, run quest/puzzle checks after inventory, then save checkpoint
                 Entity newPlayer = findPlayerEntity();
                 if (newPlayer != null) {
                     if (targetX != null && targetY != null) {
@@ -542,7 +546,10 @@ public class GameScreen extends ScreenAdapter {
                     }
 
                     restorePlayerState(newPlayer, snapshot, newMap, targetMapAsset, false);
+                    checkMapPuzzleSetup(targetMapAsset);
                     saveLivingCheckpoint(newPlayer, targetMapAsset);
+                } else {
+                    checkMapPuzzleSetup(targetMapAsset);
                 }
             } finally {
                 if (sessionId == this.screenSessionId) {
@@ -554,7 +561,7 @@ public class GameScreen extends ScreenAdapter {
 
     private void checkMapPuzzleSetup(MapAsset mapAsset) {
         if (mapAsset == MapAsset.JUNGLEMAP2) {
-            ScarecrowPuzzleManager.INSTANCE.reset();
+            ScarecrowPuzzleManager.INSTANCE.detachScene();
             ScarecrowPuzzleManager.INSTANCE.setViewModel(viewModel);
 
             ImmutableArray<Entity> tiledEntities = engine.getEntitiesFor(Family.all(Tiled.class).get());
@@ -567,13 +574,13 @@ public class GameScreen extends ScreenAdapter {
                     break;
                 }
             }
-            ScarecrowPuzzleManager.INSTANCE.registerSilverCup(silverCupEntity);
+            ScarecrowPuzzleManager.INSTANCE.registerSilverCup(silverCupEntity, engine);
 
             if (gameView != null) {
                 gameView.setupScarecrowLabels(engine);
             }
         } else {
-            ScarecrowPuzzleManager.INSTANCE.reset();
+            ScarecrowPuzzleManager.INSTANCE.detachScene();
             if (gameView != null) {
                 gameView.clearScarecrowLabels();
             }
@@ -640,6 +647,7 @@ public class GameScreen extends ScreenAdapter {
         if (inventory != null) {
             data.playerPotions = inventory.getItemCount(Item.Type.POTION_HEALTH);
             data.playerCoins = inventory.getItemCount(Item.Type.COIN);
+            data.playerSilverCoins = inventory.getItemCount(Item.Type.SILVER_COIN);
             data.playerKeys = inventory.getItemCount(Item.Type.KEY);
             data.playerGoldKeys = inventory.getItemCount(Item.Type.GOLD_KEY);
             data.playerSilverKeys = inventory.getItemCount(Item.Type.SILVER_KEY);
@@ -675,6 +683,16 @@ public class GameScreen extends ScreenAdapter {
         data.hasSacredSpringWater = QuestManager.INSTANCE.isHasSacredSpringWater();
         data.hasFrozenHeart = QuestManager.INSTANCE.isHasFrozenHeart();
         data.fishingRodSpawned = QuestManager.INSTANCE.isFishingRodSpawned();
+        data.scarecrowHits1 = ScarecrowPuzzleManager.INSTANCE.getHits(1);
+        data.scarecrowHits2 = ScarecrowPuzzleManager.INSTANCE.getHits(2);
+        data.scarecrowHits3 = ScarecrowPuzzleManager.INSTANCE.getHits(3);
+        data.scarecrowSolved = ScarecrowPuzzleManager.INSTANCE.isSolved();
+        data.forestCoinCollected = QuestManager.INSTANCE.isForestCoinCollected();
+        data.forestCupCollected = QuestManager.INSTANCE.isForestCupCollected()
+            || ScarecrowPuzzleManager.INSTANCE.isSilverCupCollected();
+        data.forestKeyCollected = QuestManager.INSTANCE.isForestKeyCollected();
+        data.legacyCoinRelicEligible = QuestManager.INSTANCE.isLegacyCoinRelicEligible();
+        data.hasForestTrialState = true;
         data.respawnTimes = new HashMap<>(RespawnState.getInstance().getEntityRespawnTimes());
         return data;
     }
@@ -710,6 +728,7 @@ public class GameScreen extends ScreenAdapter {
         if (inventory != null) {
             inventory.setItemCount(Item.Type.POTION_HEALTH, data.playerPotions);
             inventory.setItemCount(Item.Type.COIN, data.playerCoins);
+            inventory.setItemCount(Item.Type.SILVER_COIN, data.playerSilverCoins);
             inventory.setItemCount(Item.Type.KEY, data.playerKeys);
             inventory.setItemCount(Item.Type.GOLD_KEY, data.playerGoldKeys);
             inventory.setItemCount(Item.Type.SILVER_KEY, data.playerSilverKeys);
@@ -745,7 +764,14 @@ public class GameScreen extends ScreenAdapter {
             cs.setCurrentIndex(idx);
         }
 
-        // Apply quest state & checks AFTER restoring inventory and weapons.
+        // Apply quest & forest trial state AFTER restoring inventory and weapons.
+        ScarecrowPuzzleManager.INSTANCE.restoreState(
+            data.scarecrowHits1,
+            data.scarecrowHits2,
+            data.scarecrowHits3,
+            data.scarecrowSolved,
+            data.forestCupCollected || data.playerSilverCups > 0 || data.questStage >= 9
+        );
         QuestManager.INSTANCE.setViewModel(viewModel);
         QuestManager.INSTANCE.setPlayer(player);
         QuestManager.INSTANCE.restoreState(
@@ -756,6 +782,12 @@ public class GameScreen extends ScreenAdapter {
             data.hasFrozenHeart,
             data.fishingRodSpawned,
             data.villageInvestigationStage
+        );
+        QuestManager.INSTANCE.restoreForestTrialState(
+            data.forestCoinCollected || data.playerSilverCoins > 0,
+            data.forestCupCollected || data.playerSilverCups > 0,
+            data.forestKeyCollected || data.playerSilverKeys > 0,
+            data.legacyCoinRelicEligible
         );
         QuestManager.INSTANCE.onEnterMap(mapAsset.name(), player);
 

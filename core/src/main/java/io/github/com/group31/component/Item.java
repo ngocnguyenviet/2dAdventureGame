@@ -37,7 +37,9 @@ public class Item implements Component {
         SACRED_SPRING_WATER,
         FROZEN_HEART,
         // Village investigation bedside sample (distinct from ordinary POTION_HEALTH)
-        ELDER_SAMPLE
+        ELDER_SAMPLE,
+        // Ancient Forest trial Silver Coin relic (distinct from generic COIN money)
+        SILVER_COIN
     }
 
     private final Type type;

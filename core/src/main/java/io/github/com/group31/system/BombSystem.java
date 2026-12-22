@@ -44,10 +44,14 @@ public class BombSystem extends IteratingSystem {
                 float bombCenterY = transform.getPosition().y + transform.getSize().y * 0.5f;
 
                 // Play explosion sound
-                audioService.playSound(SoundAsset.TRAP);
+                if (audioService != null) {
+                    audioService.playSound(SoundAsset.TRAP);
+                }
 
                 // Show explosion visual effect
-                viewModel.showFloatingText("[RED]*EXPLOSION*[]", bombCenterX, bombCenterY);
+                if (viewModel != null) {
+                    viewModel.showFloatingText("[RED]Trap bomb exploded![]", bombCenterX, bombCenterY);
+                }
 
                 // Find player entity to apply damage
                 ImmutableArray<Entity> players = getEngine().getEntitiesFor(
@@ -55,6 +59,9 @@ public class BombSystem extends IteratingSystem {
                 );
                 if (players.size() > 0) {
                     Entity player = players.first();
+                    if (Dead.MAPPER.has(player)) {
+                        return;
+                    }
                     Transform playerTransform = Transform.MAPPER.get(player);
                     float playerCenterX = playerTransform.getPosition().x + playerTransform.getSize().x * 0.5f;
                     float playerCenterY = playerTransform.getPosition().y + playerTransform.getSize().y * 0.5f;
@@ -64,12 +71,14 @@ public class BombSystem extends IteratingSystem {
                     float dist = Math.max(dx, dy); // Chebyshev distance
 
                     if (dist <= 1.5f) {
-                        player.add(new Damaged(4f, null));
-                        viewModel.playerDamage(-4, playerCenterX, playerCenterY);
-                        
-                        Life life = Life.MAPPER.get(player);
-                        if (life != null) {
-                            viewModel.updateLifeInfo(life.getMaxLife(), Math.max(0f, life.getLife() - 4f));
+                        Damaged existing = Damaged.MAPPER.get(player);
+                        if (existing != null) {
+                            existing.addDamage(4f);
+                        } else {
+                            player.add(new Damaged(4f, null));
+                        }
+                        if (viewModel != null) {
+                            viewModel.playerDamage(-4, playerCenterX, playerCenterY);
                         }
                     }
                 }

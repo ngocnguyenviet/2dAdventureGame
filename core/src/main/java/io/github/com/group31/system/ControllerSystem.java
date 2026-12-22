@@ -44,6 +44,7 @@ import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.input.Command;
 import io.github.com.group31.input.KeyboardController;
+import io.github.com.group31.puzzle.ScarecrowPuzzleManager;
 import io.github.com.group31.quest.QuestManager;
 import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.screen.MenuScreen;
@@ -637,13 +638,26 @@ public class ControllerSystem extends IteratingSystem {
 
         Transform playerTransform = Transform.MAPPER.get(player);
         if (playerTransform == null) return;
+        float playerCenterX = playerTransform.getPosition().x + playerTransform.getSize().x * 0.5f;
+        float playerCenterY = playerTransform.getPosition().y + playerTransform.getSize().y * 0.5f;
 
         Entity closestNpc = null;
         float minDistance = 1.5f;
 
         for (Entity npcEntity : getEngine().getEntitiesFor(Family.all(Npc.class, Transform.class).get())) {
+            Npc candidateNpc = Npc.MAPPER.get(npcEntity);
+            if (candidateNpc != null && "silvercup".equalsIgnoreCase(candidateNpc.getName())
+                && !ScarecrowPuzzleManager.INSTANCE.isSilverCupCollectible(npcEntity)) {
+                continue;
+            }
+            Item candidateItem = Item.MAPPER.get(npcEntity);
+            if (candidateItem != null && candidateItem.getCollectedBy() != null) {
+                continue;
+            }
             Transform npcTransform = Transform.MAPPER.get(npcEntity);
-            float dist = playerTransform.getPosition().dst(npcTransform.getPosition());
+            float npcCenterX = npcTransform.getPosition().x + npcTransform.getSize().x * 0.5f;
+            float npcCenterY = npcTransform.getPosition().y + npcTransform.getSize().y * 0.5f;
+            float dist = Vector2.dst(playerCenterX, playerCenterY, npcCenterX, npcCenterY);
             if (dist < minDistance) {
                 minDistance = dist;
                 closestNpc = npcEntity;
@@ -656,7 +670,9 @@ public class ControllerSystem extends IteratingSystem {
             Chest chest = Chest.MAPPER.get(chestEntity);
             if (chest.isOpen()) continue;
             Transform chestTransform = Transform.MAPPER.get(chestEntity);
-            float dist = playerTransform.getPosition().dst(chestTransform.getPosition());
+            float chestCenterX = chestTransform.getPosition().x + chestTransform.getSize().x * 0.5f;
+            float chestCenterY = chestTransform.getPosition().y + chestTransform.getSize().y * 0.5f;
+            float dist = Vector2.dst(playerCenterX, playerCenterY, chestCenterX, chestCenterY);
             if (dist < minChestDistance) {
                 minChestDistance = dist;
                 closestChest = chestEntity;
@@ -671,6 +687,7 @@ public class ControllerSystem extends IteratingSystem {
         if (closestNpc != null) {
             Npc npc = Npc.MAPPER.get(closestNpc);
             if (npc != null && "coin1".equalsIgnoreCase(npc.getName())) {
+                if (audioService != null) audioService.playSound(SoundAsset.TRAP);
                 Transform coinTransform = Transform.MAPPER.get(closestNpc);
                 getEngine().removeEntity(closestNpc);
                 if (coinTransform != null && configurator != null) {
@@ -679,40 +696,63 @@ public class ControllerSystem extends IteratingSystem {
                     configurator.spawnBomb(cx - 1f, cy);
                     configurator.spawnBomb(cx + 1f, cy);
                 }
+                if (viewModel != null) {
+                    viewModel.showFloatingText("[RED]Trap coin! Watch out for the bombs![]",
+                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                }
                 return;
             }
 
             if (npc != null && "coin2".equalsIgnoreCase(npc.getName())) {
+                if (audioService != null) audioService.playSound(SoundAsset.TRAP);
                 getEngine().removeEntity(closestNpc);
                 if (configurator != null) {
                     configurator.spawnCoin2Slimes();
+                }
+                if (viewModel != null) {
+                    viewModel.showFloatingText("[RED]Trap coin! Slimes ambush you![]",
+                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                 }
                 return;
             }
 
             if (npc != null && "coin3".equalsIgnoreCase(npc.getName())) {
-                if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
+                if (QuestManager.INSTANCE.isForestCoinCollected()) {
+                    getEngine().removeEntity(closestNpc);
+                    return;
+                }
+                if (audioService != null) audioService.playSound(SoundAsset.COIN);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
-                    inventory.addItem(Item.Type.COIN, 1);
-                    viewModel.updateInventory(inventory);
-                    int count = countRelics(inventory);
-                    viewModel.showFloatingText("[YELLOW]Picked up: Silver Coin (" + count + "/3)![]",
-                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                    inventory.addItem(Item.Type.SILVER_COIN, 1);
+                    QuestManager.INSTANCE.onForestCoinCollected(player);
+                    if (viewModel != null) {
+                        viewModel.updateInventory(inventory);
+                        int count = countRelics(inventory);
+                        viewModel.showFloatingText("[GOLD]Found Silver Coin (" + count + "/3 relics)![]",
+                            playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                    }
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
             }
 
             if (npc != null && "silvercup".equalsIgnoreCase(npc.getName())) {
+                if (!ScarecrowPuzzleManager.INSTANCE.isSilverCupCollectible(closestNpc)) {
+                    return;
+                }
                 if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
                     inventory.addItem(Item.Type.SILVER_CUP, 1);
-                    viewModel.updateInventory(inventory);
-                    int count = countRelics(inventory);
-                    viewModel.showFloatingText("[YELLOW]Picked up: Silver Cup (" + count + "/3)![]",
-                        playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                    ScarecrowPuzzleManager.INSTANCE.onSilverCupCollected(closestNpc);
+                    QuestManager.INSTANCE.onForestCupCollected(player);
+                    if (viewModel != null) {
+                        viewModel.updateInventory(inventory);
+                        int count = countRelics(inventory);
+                        viewModel.showFloatingText("[GOLD]Found Silver Cup (" + count + "/3 relics)![]",
+                            playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                    }
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
@@ -733,21 +773,36 @@ public class ControllerSystem extends IteratingSystem {
             }
 
             if (npc != null && ("Gold Key".equalsIgnoreCase(npc.getName()) || "Silver Key".equalsIgnoreCase(npc.getName()))) {
+                Item pickupItem = Item.MAPPER.get(closestNpc);
+                if (pickupItem != null && pickupItem.getCollectedBy() != null) {
+                    return;
+                }
+                if (pickupItem != null) {
+                    pickupItem.setCollectedBy(player);
+                }
                 if (audioService != null) audioService.playSound(SoundAsset.PICKUP);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
                     if ("Gold Key".equalsIgnoreCase(npc.getName())) {
                         inventory.addItem(Item.Type.GOLD_KEY, 1);
-                        viewModel.showFloatingText("[GOLD]+1 Gold Key![]",
-                            playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                        if (viewModel != null) {
+                            viewModel.updateInventory(inventory);
+                            viewModel.showFloatingText("[GOLD]Picked up Golden Key! Return north to the Village Chief![]",
+                                playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                        }
                         QuestManager.INSTANCE.checkGoldKeyPickup(player);
                     } else {
-                        inventory.addItem(Item.Type.SILVER_KEY, 1);
-                        int count = countRelics(inventory);
-                        viewModel.showFloatingText("[LIGHT_GRAY]+1 Silver Key (" + count + "/3)![]",
-                            playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                        if (!QuestManager.INSTANCE.isForestKeyCollected()) {
+                            inventory.addItem(Item.Type.SILVER_KEY, 1);
+                            QuestManager.INSTANCE.onForestKeyCollected(player);
+                            if (viewModel != null) {
+                                viewModel.updateInventory(inventory);
+                                int count = countRelics(inventory);
+                                viewModel.showFloatingText("[GOLD]Found Silver Key (" + count + "/3 relics)![]",
+                                    playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
+                            }
+                        }
                     }
-                    viewModel.updateInventory(inventory);
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
@@ -811,9 +866,9 @@ public class ControllerSystem extends IteratingSystem {
         }
 
         Tiled tiled = Tiled.MAPPER.get(closestChest);
-        if (tiled != null && tiled.getMapObjectRef() != null
-            && "chest2".equalsIgnoreCase(tiled.getMapObjectRef().getName())
-            && configurator != null) {
+        boolean isChest2 = tiled != null && tiled.getMapObjectRef() != null
+            && "chest2".equalsIgnoreCase(tiled.getMapObjectRef().getName());
+        if (isChest2 && configurator != null) {
             configurator.spawnChest2Skulls();
         }
 
@@ -828,13 +883,17 @@ public class ControllerSystem extends IteratingSystem {
                 Weapon unlocked = ItemSystem.weaponForItemName(lootType);
                 if (unlocked != null) {
                     boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
-                    if (newlyUnlocked) {
-                        viewModel.showFloatingText("[YELLOW]Received: " + unlocked.displayName + "![]", fx, fy);
-                    } else {
-                        viewModel.showFloatingText("Already have " + unlocked.displayName + "!", fx, fy);
+                    if (viewModel != null) {
+                        if (newlyUnlocked) {
+                            viewModel.showFloatingText("[YELLOW]Received: " + unlocked.displayName + "![]", fx, fy);
+                        } else {
+                            viewModel.showFloatingText("Already have " + unlocked.displayName + "!", fx, fy);
+                        }
                     }
                     QuestManager.INSTANCE.checkWeaponPickup(player);
-                    viewModel.updateCombatState(combatState);
+                    if (viewModel != null) {
+                        viewModel.updateCombatState(combatState);
+                    }
                 }
             }
         } else if ("EXPLOSION".equalsIgnoreCase(lootType)
@@ -844,7 +903,12 @@ public class ControllerSystem extends IteratingSystem {
                 audioService.playSound(SoundAsset.TRAP);
             }
             float dmg = chest.getTrapDamage();
-            viewModel.showFloatingText("[RED]It's a trap! -" + (int) dmg + " HP[]", fx, fy);
+            if (viewModel != null) {
+                String trapMsg = isChest2
+                    ? "[RED]Trap chest! Skulls ambush you (-" + (int) dmg + " HP)![]"
+                    : "[RED]Trap chest! -" + (int) dmg + " HP[]";
+                viewModel.showFloatingText(trapMsg, fx, fy);
+            }
 
             Damaged currentDamage = Damaged.MAPPER.get(player);
             if (currentDamage != null) {
@@ -857,9 +921,27 @@ public class ControllerSystem extends IteratingSystem {
                 Item.Type type = Item.Type.valueOf(lootType);
                 Inventory inventory = Inventory.MAPPER.get(player);
                 if (inventory != null) {
-                    inventory.addItem(type, 1);
-                    viewModel.showFloatingText("+1 " + type.name(), fx, fy);
-                    viewModel.updateInventory(inventory);
+                    if (type == Item.Type.SILVER_KEY) {
+                        if (QuestManager.INSTANCE.isForestKeyCollected()) {
+                            if (viewModel != null) {
+                                viewModel.showFloatingText("[YELLOW]This chest is already empty.[]", fx, fy);
+                            }
+                        } else {
+                            inventory.addItem(type, 1);
+                            QuestManager.INSTANCE.onForestKeyCollected(player);
+                            if (viewModel != null) {
+                                int count = countRelics(inventory);
+                                viewModel.showFloatingText("[GOLD]Found Silver Key (" + count + "/3 relics)![]", fx, fy);
+                                viewModel.updateInventory(inventory);
+                            }
+                        }
+                    } else {
+                        inventory.addItem(type, 1);
+                        if (viewModel != null) {
+                            viewModel.showFloatingText("+1 " + formatItemDisplayName(type), fx, fy);
+                            viewModel.updateInventory(inventory);
+                        }
+                    }
                 }
             } catch (Exception e) {
                 if (Gdx.app != null) {
@@ -870,11 +952,23 @@ public class ControllerSystem extends IteratingSystem {
     }
 
     private static int countRelics(Inventory inventory) {
-        int count = 0;
-        if (inventory.getItemCount(Item.Type.COIN) >= 1) count++;
-        if (inventory.getItemCount(Item.Type.SILVER_CUP) >= 1) count++;
-        if (inventory.getItemCount(Item.Type.SILVER_KEY) >= 1) count++;
-        return count;
+        return QuestManager.INSTANCE.countForestRelics(inventory);
+    }
+
+    private static String formatItemDisplayName(Item.Type type) {
+        if (type == null) return "Item";
+        return switch (type) {
+            case COIN -> "Coin";
+            case SILVER_COIN -> "Silver Coin";
+            case SILVER_CUP -> "Silver Cup";
+            case SILVER_KEY -> "Silver Key";
+            case GOLD_KEY -> "Golden Key";
+            case POTION_HEALTH -> "Health Potion";
+            case HEART_CONTAINER -> "Heart Container";
+            case JUNGLE_MAP_KEY -> "Jungle Pass";
+            case MAGIC_SHARD -> "Magic Shard";
+            default -> type.name().replace('_', ' ');
+        };
     }
 
     private void displayNpcDialogue(Entity npcEntity, Npc npc) {

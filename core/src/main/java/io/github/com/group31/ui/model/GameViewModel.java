@@ -49,6 +49,7 @@ public class GameViewModel extends ViewModel {
     // Inventory tracking
     private int potions;
     private int coins;
+    private int silverCoins;
     private int keys;
     private int goldKeys;
     private int silverKeys;
@@ -95,6 +96,7 @@ public class GameViewModel extends ViewModel {
         this.level = 1;
         this.potions = 0;
         this.coins = 0;
+        this.silverCoins = 0;
         this.keys = 0;
         this.goldKeys = 0;
         this.silverKeys = 0;
@@ -205,6 +207,7 @@ public class GameViewModel extends ViewModel {
 
     public int getPotions() { return potions; }
     public int getCoins()   { return coins; }
+    public int getSilverCoins() { return silverCoins; }
     public int getKeys()    { return keys; }
     public int getGoldKeys() { return goldKeys; }
     public int getSilverKeys() { return silverKeys; }
@@ -301,6 +304,16 @@ public class GameViewModel extends ViewModel {
                                 int soothingHerbs, int jungleMapKeys, int silverCups,
                                 int heartContainers, int laurelLeaves, int magicShards,
                                 int frostOres, int fishingRods, int sacredWaters, int frozenHearts) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, magicShards, frostOres, fishingRods,
+            sacredWaters, frozenHearts, this.silverCoins);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards,
+                                int frostOres, int fishingRods, int sacredWaters, int frozenHearts,
+                                int silverCoins) {
         this.potions = potions;
         this.coins = coins;
         this.keys = keys;
@@ -316,17 +329,18 @@ public class GameViewModel extends ViewModel {
         this.fishingRods = fishingRods;
         this.sacredWaters = sacredWaters;
         this.frozenHearts = frozenHearts;
+        this.silverCoins = silverCoins;
         this.propertyChangeSupport.firePropertyChange(INVENTORY_CHANGED, null, new int[]{
             this.potions, this.coins, this.keys, this.goldKeys, this.silverKeys,
             this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers,
             this.laurelLeaves, this.magicShards, this.frostOres, this.fishingRods,
-            this.sacredWaters, this.frozenHearts
+            this.sacredWaters, this.frozenHearts, this.silverCoins
         });
     }
 
     public void updateInventory(Inventory inventory) {
         if (inventory == null) {
-            updateInventory(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
+            updateInventory(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
         }
         updateInventory(
@@ -344,7 +358,8 @@ public class GameViewModel extends ViewModel {
             inventory.getItemCount(Item.Type.FROST_IRON_ORE),
             inventory.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD),
             inventory.getItemCount(Item.Type.SACRED_SPRING_WATER),
-            inventory.getItemCount(Item.Type.FROZEN_HEART)
+            inventory.getItemCount(Item.Type.FROZEN_HEART),
+            inventory.getItemCount(Item.Type.SILVER_COIN)
         );
     }
 

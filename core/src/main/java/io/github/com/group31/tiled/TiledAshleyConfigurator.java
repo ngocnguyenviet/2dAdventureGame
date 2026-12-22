@@ -178,11 +178,20 @@ public class TiledAshleyConfigurator {
 
         int objTileId = getLocalTileId(tile);
         MapAsset mapAsset = currentMap != null ? currentMap.getProperties().get("mapAsset", MapAsset.class) : null;
+        float mapHeightPx = currentMap != null
+            ? currentMap.getProperties().get("height", 0, Integer.class)
+                * currentMap.getProperties().get("tileheight", 16, Integer.class)
+            : 0f;
+        float mapWidthPx = currentMap != null
+            ? currentMap.getProperties().get("width", 0, Integer.class)
+                * currentMap.getProperties().get("tilewidth", 16, Integer.class)
+            : 0f;
         boolean isJungleMap = mapAsset == MapAsset.JUNGLEMAP1;
         boolean isCoin2Slime = false;
         if (isJungleMap && objTileId == 9) {
+            float coin2Y = mapHeightPx > 0f ? (mapHeightPx - 90.6667f) : 90.6667f;
             float dx = tileMapObject.getX() - 253.333f;
-            float dy = tileMapObject.getY() - 90.6667f;
+            float dy = tileMapObject.getY() - coin2Y;
             float dist = (float) Math.sqrt(dx * dx + dy * dy);
             if (dist < 100f || "coin2_slime".equalsIgnoreCase(tileMapObject.getName())) {
                 isCoin2Slime = true;
@@ -192,8 +201,9 @@ public class TiledAshleyConfigurator {
         boolean isJungleMap3 = mapAsset == MapAsset.JUNGLEMAP3;
         boolean isChest2Skull = false;
         if (isJungleMap3 && objTileId == 20) {
+            float chest2Y = mapHeightPx > 0f ? (mapHeightPx - 97.0f) : 97.0f;
             float dx = tileMapObject.getX() - 368.333f;
-            float dy = tileMapObject.getY() - 97.0f;
+            float dy = tileMapObject.getY() - chest2Y;
             float dist = (float) Math.sqrt(dx * dx + dy * dy);
             if (dist < 150f || "chest2_skull".equalsIgnoreCase(tileMapObject.getName())) {
                 isChest2Skull = true;
@@ -203,14 +213,20 @@ public class TiledAshleyConfigurator {
         if (isCoin2Slime) {
             float worldCenterX = (tileMapObject.getX() + textureRegion.getRegionWidth() * 0.5f) * GdxGame.UNIT_SCALE;
             float worldCenterY = (tileMapObject.getY() + textureRegion.getRegionHeight() * 0.5f) * GdxGame.UNIT_SCALE;
-            coin2SlimePositions.add(new Vector2(worldCenterX, worldCenterY));
+            if (mapWidthPx <= 0f || (worldCenterX > 0.5f && worldCenterX < mapWidthPx * GdxGame.UNIT_SCALE - 0.5f
+                && worldCenterY > 0.5f && worldCenterY < mapHeightPx * GdxGame.UNIT_SCALE - 0.5f)) {
+                coin2SlimePositions.add(new Vector2(worldCenterX, worldCenterY));
+            }
             return;
         }
 
         if (isChest2Skull) {
             float worldCenterX = (tileMapObject.getX() + textureRegion.getRegionWidth() * 0.5f) * GdxGame.UNIT_SCALE;
             float worldCenterY = (tileMapObject.getY() + textureRegion.getRegionHeight() * 0.5f) * GdxGame.UNIT_SCALE;
-            chest2SkullPositions.add(new Vector2(worldCenterX, worldCenterY));
+            if (mapWidthPx <= 0f || (worldCenterX > 0.5f && worldCenterX < mapWidthPx * GdxGame.UNIT_SCALE - 0.5f
+                && worldCenterY > 0.5f && worldCenterY < mapHeightPx * GdxGame.UNIT_SCALE - 0.5f)) {
+                chest2SkullPositions.add(new Vector2(worldCenterX, worldCenterY));
+            }
             return;
         }
 
@@ -337,6 +353,12 @@ public class TiledAshleyConfigurator {
                     facesetPath = candidatePath3;
                 } else if (Gdx.files.internal(candidatePath4).exists()) {
                     facesetPath = candidatePath4;
+                } else if ("forest_spirit".equalsIgnoreCase(npcName)
+                    && Gdx.files.internal("maps/objects/forest_spirit.png").exists()) {
+                    facesetPath = "maps/objects/forest_spirit.png";
+                } else if ("stone table".equalsIgnoreCase(npcName)
+                    && Gdx.files.internal("maps/objects/stonetable.png").exists()) {
+                    facesetPath = "maps/objects/stonetable.png";
                 }
             }
             if (facesetPath != null && facesetPath.isBlank()) {
@@ -655,6 +677,48 @@ public class TiledAshleyConfigurator {
         return null;
     }
 
+    public boolean removeNpcByName(String npcName) {
+        if (npcName == null || npcName.isBlank()) return false;
+        boolean removed = false;
+        ImmutableArray<Entity> npcs = engine.getEntitiesFor(Family.all(Npc.class).get());
+        List<Entity> matches = new ArrayList<>();
+        for (int i = 0; i < npcs.size(); i++) {
+            Entity entity = npcs.get(i);
+            Npc npc = Npc.MAPPER.get(entity);
+            if (npc != null && npcName.equalsIgnoreCase(npc.getName())) {
+                matches.add(entity);
+            }
+        }
+        for (Entity match : matches) {
+            engine.removeEntity(match);
+            removed = true;
+        }
+        return removed;
+    }
+
+    public boolean markChestOpenByName(String chestName) {
+        if (chestName == null || chestName.isBlank()) return false;
+        boolean updated = false;
+        ImmutableArray<Entity> chests = engine.getEntitiesFor(Family.all(Chest.class, Tiled.class).get());
+        for (int i = 0; i < chests.size(); i++) {
+            Entity entity = chests.get(i);
+            Tiled tiled = Tiled.MAPPER.get(entity);
+            if (tiled != null && tiled.getMapObjectRef() != null
+                && chestName.equalsIgnoreCase(tiled.getMapObjectRef().getName())) {
+                Chest chest = Chest.MAPPER.get(entity);
+                if (chest != null) {
+                    chest.setOpen(true);
+                    Graphic graphic = Graphic.MAPPER.get(entity);
+                    if (graphic != null && chest.getOpenRegion() != null) {
+                        graphic.setRegion(chest.getOpenRegion());
+                    }
+                    updated = true;
+                }
+            }
+        }
+        return updated;
+    }
+
     public boolean hasNpcNamedNear(String npcName, float x, float y, float radius) {
         if (npcName == null || npcName.isBlank()) return false;
         float radiusSq = radius * radius;
@@ -910,7 +974,6 @@ public class TiledAshleyConfigurator {
         shape.dispose();
 
         bombEntity.add(new Physic(body, new Vector2(body.getPosition())));
-        bombEntity.add(new Item(Item.Type.BOMB, 1f, SoundAsset.TRAP));
         bombEntity.add(new BombComponent());
 
         this.engine.addEntity(bombEntity);
@@ -974,6 +1037,7 @@ public class TiledAshleyConfigurator {
 
         SoundAsset sound = switch (type) {
             case COIN                -> SoundAsset.COIN;
+            case SILVER_COIN         -> SoundAsset.COIN;
             case POTION_HEALTH       -> SoundAsset.PICKUP;
             case KEY                 -> SoundAsset.PICKUP;
             case GOLD_KEY            -> SoundAsset.PICKUP;
@@ -1190,7 +1254,7 @@ public class TiledAshleyConfigurator {
         entity.add(new Facing(FacingDirection.DOWN));
         entity.add(new Fsm(entity));
         entity.add(new Graphic(textureRegion, Color.WHITE.cpy()));
-        entity.add(new Tiled(mobTileId));
+        entity.add(new Tiled(getLocalTileId(tile)));
 
         this.engine.addEntity(entity);
         return entity;
