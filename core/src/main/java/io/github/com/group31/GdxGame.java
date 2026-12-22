@@ -40,6 +40,8 @@ public class GdxGame extends Game {
     private InputMultiplexer inputMultiplexer;
 
     public boolean debug = false;
+    private boolean newGameRequested = false;
+    private String menuStatusMessage = "";
 
     private final Map<Class<? extends Screen>, Screen> screenCache = new HashMap<>();
 
@@ -113,14 +115,21 @@ public class GdxGame extends Game {
      */
     @Override
     public void dispose() {
+        // Ensure active screen's hide() runs on app close (e.g., saving living state in GameScreen).
+        super.dispose();
+
         for (Screen screen : screenCache.values()) {
             screen.dispose();
         }
         screenCache.clear();
 
-        batch.dispose();
-        assetService.debugDiagnostics();
-        assetService.dispose();
+        if (batch != null) {
+            batch.dispose();
+        }
+        if (assetService != null) {
+            assetService.debugDiagnostics();
+            assetService.dispose();
+        }
     }
 
     public Batch getBatch() {
@@ -154,5 +163,29 @@ public class GdxGame extends Game {
 
     public SaveService getSaveService() {
         return saveService;
+    }
+
+    public void requestNewGame() {
+        this.newGameRequested = true;
+    }
+
+    public void clearNewGameRequest() {
+        this.newGameRequested = false;
+    }
+
+    public boolean consumeNewGameRequest() {
+        boolean requested = this.newGameRequested;
+        this.newGameRequested = false;
+        return requested;
+    }
+
+    public void setMenuStatusMessage(String message) {
+        this.menuStatusMessage = message != null ? message : "";
+    }
+
+    public String consumeMenuStatusMessage() {
+        String msg = this.menuStatusMessage;
+        this.menuStatusMessage = "";
+        return msg;
     }
 }

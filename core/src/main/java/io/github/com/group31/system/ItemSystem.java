@@ -53,24 +53,20 @@ public class ItemSystem extends IteratingSystem {
         Weapon unlocked = weaponFor(type);
         if (unlocked != null) {
             CombatState combatState = CombatState.MAPPER.get(collector);
-            if (combatState != null && combatState.unlockWeapon(unlocked)) {
-                // Thông báo vũ khí mới bằng floating text màu vàng
-                Transform t = Transform.MAPPER.get(collector);
-                if (t != null) {
-                    float x = t.getPosition().x + t.getSize().x * 0.5f;
-                    float y = t.getPosition().y + t.getSize().y;
-                    viewModel.showFloatingText(
-                        "[YELLOW]Nhận: " + unlocked.displayName + "![]", x, y);
+            if (combatState != null) {
+                if (combatState.unlockWeapon(unlocked)) {
+                    // Thông báo vũ khí mới bằng floating text màu vàng
+                    Transform t = Transform.MAPPER.get(collector);
+                    if (t != null) {
+                        float x = t.getPosition().x + t.getSize().x * 0.5f;
+                        float y = t.getPosition().y + t.getSize().y;
+                        viewModel.showFloatingText(
+                            "[YELLOW]Nhận: " + unlocked.displayName + "![]", x, y);
+                    }
+                    audioService.playSound(item.getPickupSound());
                 }
-                audioService.playSound(item.getPickupSound());
                 io.github.com.group31.quest.QuestManager.INSTANCE.checkWeaponPickup(collector);
-
-                // Sync to viewModel
-                java.util.List<String> wNames = new java.util.ArrayList<>();
-                for (Weapon w : combatState.getUnlockedWeapons()) {
-                    wNames.add(w.name());
-                }
-                viewModel.updateUnlockedWeapons(wNames);
+                viewModel.updateCombatState(combatState);
             }
             toRemove.add(entity);
             return;
@@ -99,28 +95,31 @@ public class ItemSystem extends IteratingSystem {
 
         // Cập nhật HUD
         if (inventory != null) {
-            viewModel.updateInventory(
-                inventory.getItemCount(Item.Type.POTION_HEALTH),
-                inventory.getItemCount(Item.Type.COIN),
-                inventory.getItemCount(Item.Type.KEY),
-                inventory.getItemCount(Item.Type.GOLD_KEY),
-                inventory.getItemCount(Item.Type.SILVER_KEY),
-                inventory.getItemCount(Item.Type.SOOTHING_HERB),
-                inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
-            );
+            viewModel.updateInventory(inventory);
         }
 
         toRemove.add(entity);
     }
 
     /** Trả về Weapon tương ứng với Item.Type vũ khí, hoặc null nếu không phải vũ khí. */
-    private static Weapon weaponFor(Item.Type type) {
+    public static Weapon weaponFor(Item.Type type) {
+        if (type == null) return null;
         return switch (type) {
-            case WEAPON_SWORD      -> Weapon.SWORD;
-            case WEAPON_BOW        -> Weapon.BOW;
-            case WEAPON_MAGIC_WAND -> Weapon.MAGIC_WAND;
+            case WEAPON_SWORD       -> Weapon.SWORD;
+            case WEAPON_BOW         -> Weapon.BOW;
+            case WEAPON_MAGIC_WAND  -> Weapon.MAGIC_WAND;
             case WEAPON_RUSTY_SWORD -> Weapon.RUSTY_SWORD;
-            default                -> null;
+            default                 -> null;
         };
+    }
+
+    /** Maps an exact Item.Type name (e.g. WEAPON_RUSTY_SWORD) to its Weapon enum without suffix ambiguity. */
+    public static Weapon weaponForItemName(String itemTypeName) {
+        if (itemTypeName == null || itemTypeName.isBlank()) return null;
+        try {
+            return weaponFor(Item.Type.valueOf(itemTypeName.trim().toUpperCase(java.util.Locale.ROOT)));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 }

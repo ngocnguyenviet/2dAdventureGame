@@ -28,31 +28,50 @@ allprojects {
   }
 }
 
+ext.excludedSavePatterns = [
+  '**/save.json*',
+  '**/.save.json*',
+  '**/save.*.json',
+  '**/save.tmp',
+  '**/save.bak',
+  '**/save.backup',
+]
+
+def generatedAssetsDir = layout.buildDirectory.dir('generated/assets')
+
+tasks.register('generateAssetList') {
+  group = 'build'
+  description = 'Generates sorted assets.txt listing packaged game assets without local save files.'
+  def assetsFolder = layout.projectDirectory.dir('assets')
+  def assetFiles = fileTree(assetsFolder) {
+    exclude '**/assets.txt'
+    exclude rootProject.ext.excludedSavePatterns
+  }
+  inputs.files(assetFiles)
+    .withPathSensitivity(PathSensitivity.RELATIVE)
+    .withPropertyName('assetFiles')
+  outputs.file(generatedAssetsDir.map { it.file('assets.txt') })
+    .withPropertyName('assetsListFile')
+  doLast {
+    def assetsRoot = assetsFolder.asFile
+    def outFile = generatedAssetsDir.get().file('assets.txt').asFile
+    outFile.parentFile.mkdirs()
+    def entries = assetFiles.files
+      .collect { assetsRoot.toPath().relativize(it.toPath()).toString().replace(File.separatorChar, '/' as char) }
+      .sort()
+    outFile.setText(entries.isEmpty() ? '' : entries.join('\n') + '\n', 'UTF-8')
+  }
+}
+
 configure(subprojects) {
   apply plugin: 'java-library'
-  sourceCompatibility = 17
-
-  // From https://lyze.dev/2021/04/29/libGDX-Internal-Assets-List/
-  // The article can be helpful when using assets.txt in your project.
-  tasks.register('generateAssetList') {
-    inputs.dir("${project.rootDir}/assets/")
-    // projectFolder/assets
-    File assetsFolder = new File("${project.rootDir}/assets/")
-    // projectFolder/assets/assets.txt
-    File assetsFile = new File(assetsFolder, "assets.txt")
-    // delete that file in case we've already created it
-    assetsFile.delete()
-
-    // iterate through all files inside that folder
-    // convert it to a relative path
-    // and append it to the file assets.txt
-    fileTree(assetsFolder).collect { assetsFolder.relativePath(it) }.sort().each {
-      assetsFile.append(it + "\n")
-    }
+  java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
   }
-  processResources.dependsOn 'generateAssetList'
 
-  compileJava {
+  tasks.withType(JavaCompile).configureEach {
+    options.release.set(17)
     options.incremental = true
   }
 }

@@ -1,0 +1,18 @@
+# Runtime art manifest
+
+Paths relative to assets/. All 680 region rectangles in graphics/objects.atlas were checked against their PNG page bounds. Frame counts below refer to atlas regions, independent of runtime playback. Existing content is preserved.
+
+| Asset | Pixels | Frames | Usage and verification |
+|---|---|---|---|
+| ui/snow-village.png | 1672×941 RGB, 1,911,132 bytes | 1 | New ImageGen menu background. Integrated in b762b5f. Visually verified at [1120×630](m5/continue.png) and [700×700](m5/menu-square.png). |
+| graphics/objects.png through objects6.png, objects7.png | 512×512 each, last 512×256 | 7 pages | Nearest RGBA atlas. Util packs assets_raw/objects into graphics. No repack needed. |
+| player/* | 32×32 | 88 | Per direction idle, walk, attack and push 4 each, roll 3, damaged 2. Down-only pickup and dead 2 each. Preserve index order. |
+| slime/idle_down, GiantBlueSamurai_Idle_00/idle_down | 64×64, 96×48 | 4, 6 | Enemy idle examples. Samurai attack frames are 96×96. |
+| projectile_arrow/Arrow, projectile_fireball/Fireball | 13×5, 16×16 | 1, 4 available | Existing ranged regions, preserve case. |
+| weapon_rusty_sword/weapon_rusty_sword, weapon_rusty_sword/sprite_in_hand | 3×16, 12×3 | 1 each | Quest reward and held weapon. |
+| jungle_map_key/jungle_map_key, soothing_herb/soothing_herb, potion_health/potion_health | 16×16 | 1 each | Existing inventory and world drops. |
+| ui/skin.atlas + ui/skin.png, ui/skin.json | 1024×1024 page | static | Scene2D frame, buttons, sliders, hearts, selection. |
+| ui/DialogBoxFaceset.png, ui/DialogueBoxSimple.png | 300×58, 316×60 | 1 each | Dialogue and quest panels. GameView/DialogueBox currently own raw textures. |
+| maps/*.tmx | 16×16 tiles | 12 maps | All loaded in desktop baseline. Preserve objects.tsx IDs and mystic.tiled-project. |
+
+The packaged PNG matched SHA-256 `f021f86f41053ebd595d2d1f18cab9fe2ac96babc8393a549cf5be2b5992ee2d`. LoadingScreen queues TextureAsset.MENU_BACKGROUND once. AssetManager owns the texture. MenuScreen uses nearest filtering, centered fill and a non-interactive Scene2D Image. Long dialogue borrows the quest panel drawable and a 48×49 portrait frame region at (0,9) from DialogBoxFaceset.png. No additional sprite frames were required. Missing slash_fx/slash01 remains an optional effect outside the verified asset list.

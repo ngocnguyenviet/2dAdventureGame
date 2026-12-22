@@ -27,6 +27,10 @@ public enum AnimationState implements State<Entity> {
             }
 
             Move move = Move.MAPPER.get(entity);
+            if (move != null && move.isDashing()) {
+                Fsm.MAPPER.get(entity).getAnimationFsm().changeState(ROLL);
+                return;
+            }
             if (move != null && !move.isRooted() && !move.getDirection().isZero()) {
                 Fsm.MAPPER.get(entity).getAnimationFsm().changeState(WALK);
                 return;
@@ -68,7 +72,11 @@ public enum AnimationState implements State<Entity> {
             }
 
             Move move = Move.MAPPER.get(entity);
-            if (move.getDirection().isZero() || move.isRooted()) {
+            if (move != null && move.isDashing()) {
+                Fsm.MAPPER.get(entity).getAnimationFsm().changeState(ROLL);
+                return;
+            }
+            if (move == null || move.getDirection().isZero() || move.isRooted()) {
                 Fsm.MAPPER.get(entity).getAnimationFsm().changeState(IDLE);
             }
         }
@@ -125,6 +133,12 @@ public enum AnimationState implements State<Entity> {
                 return;
             }
 
+            Move move = Move.MAPPER.get(entity);
+            if (move != null && move.isDashing()) {
+                Fsm.MAPPER.get(entity).getAnimationFsm().changeState(ROLL);
+                return;
+            }
+
             Animation2D animation2D = Animation2D.MAPPER.get(entity);
             if (animation2D.isFinished()) {
                 Fsm.MAPPER.get(entity).getAnimationFsm().changeState(IDLE);
@@ -153,6 +167,7 @@ public enum AnimationState implements State<Entity> {
             // Freeze movement permanently
             Move move = Move.MAPPER.get(entity);
             if (move != null) {
+                move.stopDash();
                 move.getDirection().setZero();
                 move.setRooted(true);
             }
@@ -181,9 +196,6 @@ public enum AnimationState implements State<Entity> {
                 anim.setType(AnimationType.ROLL);
                 anim.setPlayMode(Animation.PlayMode.NORMAL);
             }
-            // Khoá di chuyển bình thường trong khi đang lướt
-            Move move = Move.MAPPER.get(entity);
-            if (move != null) move.setRooted(true);
         }
 
         @Override
@@ -192,16 +204,18 @@ public enum AnimationState implements State<Entity> {
                 Fsm.MAPPER.get(entity).getAnimationFsm().changeState(DEAD);
                 return;
             }
-            Animation2D anim = Animation2D.MAPPER.get(entity);
-            if (anim != null && anim.isFinished()) {
-                Fsm.MAPPER.get(entity).getAnimationFsm().changeState(IDLE);
+            Move move = Move.MAPPER.get(entity);
+            if (move == null || !move.isDashing()) {
+                if (move != null && !move.isRooted() && !move.getDirection().isZero()) {
+                    Fsm.MAPPER.get(entity).getAnimationFsm().changeState(WALK);
+                } else {
+                    Fsm.MAPPER.get(entity).getAnimationFsm().changeState(IDLE);
+                }
             }
         }
 
         @Override
         public void exit(Entity entity) {
-            Move move = Move.MAPPER.get(entity);
-            if (move != null) move.setRooted(false);
             // Khôi phục play mode về LOOP cho các animation sau
             Animation2D anim = Animation2D.MAPPER.get(entity);
             if (anim != null) anim.setPlayMode(Animation.PlayMode.LOOP);

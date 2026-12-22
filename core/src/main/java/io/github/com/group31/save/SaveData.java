@@ -1,5 +1,7 @@
 package io.github.com.group31.save;
 
+import java.util.List;
+
 public class SaveData {
     public float playerX;
     public float playerY;
@@ -16,10 +18,14 @@ public class SaveData {
     public int playerSoothingHerbs;
     public int playerJungleMapKeys;
     public int questStage;
-    public java.util.List<String> unlockedWeapons;
+    public int slimesDefeated;
+    public List<String> unlockedWeapons;
     public int currentWeaponIndex;
 
+    public transient boolean hasValidPosition;
+    public transient boolean hasValidMap;
+
     public SaveData() {
-        // Default constructor for libGDX JSON
+        // Default constructor
     }
 }

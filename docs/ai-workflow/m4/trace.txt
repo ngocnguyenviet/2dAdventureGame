@@ -1,0 +1,20 @@
+DUEL 14 pos=(3.8,15.7) weapon=BOW tower=200.0 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 20 pos=(3.8,15.7) weapon=SWORD tower=198.5 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 35 pos=(3.8,15.7) weapon=SWORD tower=198.5 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 54 pos=(3.8,15.7) weapon=MAGIC_WAND tower=98.5 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 77 pos=(3.8,15.7) weapon=MAGIC_WAND tower=96.0 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 83 pos=(3.8,15.7) weapon=MAGIC_WAND tower=96.0 boss=800.0 gates=6 ruins=0 shots=0 bodies=1135 xp=0.0
+DUEL 200 pos=(3.8,15.7) weapon=FIST tower=ruin boss=800.0 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 220 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=700.0067 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 240 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=600.07385 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 260 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=500.14093 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 280 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=400.20746 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 300 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=300.274 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 320 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=200.34052 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 340 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=100.40706 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 360 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=0.4737382 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 380 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=0.0 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+DUEL 400 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=0.0 gates=6 ruins=4 shots=0 bodies=1135 xp=0.0
+[DeadSystem] GiantBlueSamurai defeated! Removed 6 stone block gates.
+DUEL 510 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=0.0 gates=0 ruins=4 shots=0 bodies=1128 xp=10.0
+DUEL 555 pos=(7.399295,13.084312) weapon=FIST tower=ruin boss=0.0 gates=0 ruins=4 shots=0 bodies=1128 xp=10.0

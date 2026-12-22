@@ -5,7 +5,13 @@ import com.badlogic.gdx.math.Vector2;
 import io.github.com.group31.GdxGame;
 import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.audio.AudioService;
+import io.github.com.group31.combat.Weapon;
+import io.github.com.group31.component.CombatState;
+import io.github.com.group31.component.Inventory;
+import io.github.com.group31.component.Item;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 public class GameViewModel extends ViewModel {
@@ -46,20 +52,28 @@ public class GameViewModel extends ViewModel {
     private int jungleMapKeys;
 
     private String[] activeDialogue = null;
-    private String   currentWeaponName = "Đấm";
+    private String   currentWeaponName = Weapon.FIST.displayName;
     private String[] activeQuest = new String[]{"", ""};
     private boolean menuOpen = false;
-    private java.util.List<String> unlockedWeapons = new java.util.ArrayList<>(java.util.List.of("FIST"));
+    private List<String> unlockedWeapons = new ArrayList<>(List.of(Weapon.FIST.name()));
 
 
     public GameViewModel(GdxGame game) {
         super(game);
         this.audioService = game.getAudioService();
+        this.tmpVec2 = new Vector2();
+        resetState();
+    }
+
+    /**
+     * Resets all cached HUD and modal fields to fresh default values silently
+     * (without playing audio or firing stale events) before building a new view.
+     */
+    public void resetState() {
         this.lifePoints = 0;
         this.maxLife = 0;
         this.playerDamage = null;
         this.floatingText = null;
-        this.tmpVec2 = new Vector2();
         this.xp = 0f;
         this.xpToNextLevel = 100f;
         this.level = 1;
@@ -69,13 +83,22 @@ public class GameViewModel extends ViewModel {
         this.goldKeys = 0;
         this.silverKeys = 0;
         this.soothingHerbs = 0;
+        this.jungleMapKeys = 0;
+        this.activeDialogue = null;
+        this.dialogueTyping = false;
+        this.currentWeaponName = Weapon.FIST.displayName;
+        this.activeQuest = new String[]{"", ""};
+        this.menuOpen = false;
+        this.currentTab = 0;
+        this.unlockedWeapons = new ArrayList<>(List.of(Weapon.FIST.name()));
     }
 
     public void setMaxLife(int maxLife) {
         if (this.maxLife != maxLife) {
-            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, this.maxLife, maxLife);
+            int oldMax = this.maxLife;
+            this.maxLife = maxLife;
+            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, oldMax, maxLife);
         }
-        this.maxLife = maxLife;
     }
 
     public int getMaxLife() {
@@ -84,12 +107,13 @@ public class GameViewModel extends ViewModel {
 
     public void setLifePoints(int lifePoints) {
         if (this.lifePoints != lifePoints) {
-            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, this.lifePoints, lifePoints);
-            if (this.lifePoints != 0 && this.lifePoints < lifePoints) {
+            int oldLife = this.lifePoints;
+            this.lifePoints = lifePoints;
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, oldLife, lifePoints);
+            if (oldLife != 0 && oldLife < lifePoints && audioService != null) {
                 audioService.playSound(SoundAsset.LIFE_REG);
             }
         }
-        this.lifePoints = lifePoints;
     }
 
     public int getLifePoints() {
@@ -97,8 +121,33 @@ public class GameViewModel extends ViewModel {
     }
 
     public void updateLifeInfo(float maxLife, float life) {
-        setMaxLife((int) maxLife);
-        setLifePoints((int) life);
+        int newMax = (int) maxLife;
+        int newLife = (int) life;
+        boolean maxChanged = this.maxLife != newMax;
+        boolean lifeChanged = this.lifePoints != newLife;
+        setMaxLife(newMax);
+        setLifePoints(newLife);
+        if (maxChanged && !lifeChanged) {
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, -1, newLife);
+        }
+    }
+
+    /**
+     * Synchronizes life HUD state during load/restore/new-game without playing regen audio.
+     */
+    public void syncLifeInfo(float maxLife, float life) {
+        int newMax = (int) maxLife;
+        int newLife = (int) life;
+        int oldMax = this.maxLife;
+        int oldLife = this.lifePoints;
+        this.maxLife = newMax;
+        this.lifePoints = newLife;
+        if (oldMax != newMax) {
+            this.propertyChangeSupport.firePropertyChange(MAX_LIFE, oldMax, newMax);
+        }
+        if (oldMax != newMax || oldLife != newLife) {
+            this.propertyChangeSupport.firePropertyChange(LIFE_POINTS, oldLife == newLife ? -1 : oldLife, newLife);
+        }
     }
 
     public void playerDamage(int amount, float x, float y) {
@@ -142,6 +191,22 @@ public class GameViewModel extends ViewModel {
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs) {
         updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, this.jungleMapKeys);
+    }
+
+    public void updateInventory(Inventory inventory) {
+        if (inventory == null) {
+            updateInventory(0, 0, 0, 0, 0, 0, 0);
+            return;
+        }
+        updateInventory(
+            inventory.getItemCount(Item.Type.POTION_HEALTH),
+            inventory.getItemCount(Item.Type.COIN),
+            inventory.getItemCount(Item.Type.KEY),
+            inventory.getItemCount(Item.Type.GOLD_KEY),
+            inventory.getItemCount(Item.Type.SILVER_KEY),
+            inventory.getItemCount(Item.Type.SOOTHING_HERB),
+            inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
+        );
     }
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys) {
@@ -234,13 +299,29 @@ public class GameViewModel extends ViewModel {
     }
 
     public void updateWeaponName(String name) {
+        String normalized = (name != null && !name.isBlank()) ? name : Weapon.FIST.displayName;
         String oldName = this.currentWeaponName;
-        this.currentWeaponName = name;
-        this.propertyChangeSupport.firePropertyChange(WEAPON_CHANGED, oldName, name);
+        this.currentWeaponName = normalized;
+        this.propertyChangeSupport.firePropertyChange(WEAPON_CHANGED, oldName, normalized);
     }
 
     public String getCurrentWeaponName() {
         return currentWeaponName;
+    }
+
+    public void updateCombatState(CombatState combatState) {
+        if (combatState == null || combatState.getUnlockedWeapons().isEmpty()) {
+            updateUnlockedWeapons(List.of(Weapon.FIST.name()));
+            updateWeaponName(Weapon.FIST.displayName);
+            return;
+        }
+        List<String> names = new ArrayList<>(combatState.getUnlockedWeapons().size());
+        for (Weapon weapon : combatState.getUnlockedWeapons()) {
+            names.add(weapon.name());
+        }
+        updateUnlockedWeapons(names);
+        Weapon equipped = combatState.getCurrentWeapon();
+        updateWeaponName(equipped != null ? equipped.displayName : Weapon.FIST.displayName);
     }
 
     public void updateQuestInfo(String title, String objective) {
@@ -257,8 +338,15 @@ public class GameViewModel extends ViewModel {
         boolean prev = this.menuOpen;
         this.menuOpen = !this.menuOpen;
         this.propertyChangeSupport.firePropertyChange(MENU_TOGGLED, prev, this.menuOpen);
-        if (this.menuOpen) {
+        if (this.menuOpen && audioService != null) {
             audioService.playSound(SoundAsset.PICKUP);
+        }
+    }
+
+    public void closeMenu() {
+        if (this.menuOpen) {
+            this.menuOpen = false;
+            this.propertyChangeSupport.firePropertyChange(MENU_TOGGLED, true, false);
         }
     }
 
@@ -278,7 +366,9 @@ public class GameViewModel extends ViewModel {
         this.currentTab = (tab + 3) % 3;
         if (prev != this.currentTab) {
             this.propertyChangeSupport.firePropertyChange(TAB_CHANGED, prev, this.currentTab);
-            audioService.playSound(SoundAsset.PICKUP);
+            if (audioService != null) {
+                audioService.playSound(SoundAsset.PICKUP);
+            }
         }
     }
 
@@ -290,13 +380,16 @@ public class GameViewModel extends ViewModel {
         setCurrentTab(currentTab - 1);
     }
 
-    public void updateUnlockedWeapons(java.util.List<String> weapons) {
-        java.util.List<String> prev = this.unlockedWeapons;
-        this.unlockedWeapons = weapons;
-        this.propertyChangeSupport.firePropertyChange(UNLOCKED_WEAPONS_CHANGED, prev, weapons);
+    public void updateUnlockedWeapons(List<String> weapons) {
+        List<String> prev = this.unlockedWeapons;
+        List<String> next = (weapons == null || weapons.isEmpty())
+            ? new ArrayList<>(List.of(Weapon.FIST.name()))
+            : new ArrayList<>(weapons);
+        this.unlockedWeapons = next;
+        this.propertyChangeSupport.firePropertyChange(UNLOCKED_WEAPONS_CHANGED, prev, next);
     }
 
-    public java.util.List<String> getUnlockedWeapons() {
+    public List<String> getUnlockedWeapons() {
         return unlockedWeapons;
     }
 }

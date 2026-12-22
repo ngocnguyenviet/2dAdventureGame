@@ -32,6 +32,7 @@ public class GameOverScreen extends ScreenAdapter {
 
     @Override
     public void show() {
+        this.keyboardController.reset();
         this.game.setInputProcessors(stage, keyboardController);
         this.stage.addActor(new GameOverView(stage, skin, new GameOverViewModel(game)));
         this.game.getAudioService().playMusic(MusicAsset.MENU);
@@ -39,7 +40,14 @@ public class GameOverScreen extends ScreenAdapter {
 
     @Override
     public void hide() {
+        this.keyboardController.reset();
         this.stage.clear();
+    }
+
+    @Override
+    public void pause() {
+        super.pause();
+        this.keyboardController.reset();
     }
 
     @Override

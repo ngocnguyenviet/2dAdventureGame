@@ -2,6 +2,8 @@ package io.github.com.group31.tiled;
 
 import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
+import com.badlogic.ashley.core.Family;
+import com.badlogic.ashley.utils.ImmutableArray;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
@@ -309,11 +311,11 @@ public class TiledAshleyConfigurator {
         itemEntity.add(transform);
 
         // 2. Graphic
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("potion_health/potion_health");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("potion_health/potion_health") : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
+        } else if (com.badlogic.gdx.Gdx.app != null) {
             com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: potion_health/potion_health");
         }
 
@@ -341,6 +343,47 @@ public class TiledAshleyConfigurator {
         this.engine.addEntity(itemEntity);
     }
 
+    public Entity findNpcByName(String npcName) {
+        if (npcName == null || npcName.isBlank()) return null;
+        ImmutableArray<Entity> npcs = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+        for (int i = 0; i < npcs.size(); i++) {
+            Entity entity = npcs.get(i);
+            Npc npc = Npc.MAPPER.get(entity);
+            if (npc != null && npcName.equalsIgnoreCase(npc.getName())) {
+                return entity;
+            }
+        }
+        return null;
+    }
+
+    public boolean hasNpcNamedNear(String npcName, float x, float y, float radius) {
+        if (npcName == null || npcName.isBlank()) return false;
+        float radiusSq = radius * radius;
+        ImmutableArray<Entity> npcs = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+        for (int i = 0; i < npcs.size(); i++) {
+            Entity entity = npcs.get(i);
+            Npc npc = Npc.MAPPER.get(entity);
+            if (npc == null || !npcName.equalsIgnoreCase(npc.getName())) continue;
+            Transform t = Transform.MAPPER.get(entity);
+            if (t != null && t.getPosition().dst2(x, y) <= radiusSq) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public boolean hasItemOfType(Item.Type itemType) {
+        if (itemType == null) return false;
+        ImmutableArray<Entity> items = engine.getEntitiesFor(Family.all(Item.class).get());
+        for (int i = 0; i < items.size(); i++) {
+            Item item = Item.MAPPER.get(items.get(i));
+            if (item != null && item.getType() == itemType) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void spawnRustySword(float x, float y) {
         spawnTestWeapon(Item.Type.WEAPON_RUSTY_SWORD, x, y, "weapon_rusty_sword/weapon_rusty_sword");
     }
@@ -359,11 +402,11 @@ public class TiledAshleyConfigurator {
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion("jungle_map_key/jungle_map_key");
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion("jungle_map_key/jungle_map_key") : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
+        } else if (com.badlogic.gdx.Gdx.app != null) {
             com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: jungle_map_key/jungle_map_key");
         }
 
@@ -404,11 +447,11 @@ public class TiledAshleyConfigurator {
         itemEntity.add(transform);
 
         // 2. Graphic
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureRegion region = atlas.findRegion(atlasRegionName);
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegionName) : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else {
+        } else if (com.badlogic.gdx.Gdx.app != null) {
             com.badlogic.gdx.Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: " + atlasRegionName);
         }
 

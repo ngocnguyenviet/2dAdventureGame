@@ -16,7 +16,7 @@ public class FacingSystem extends IteratingSystem {
     @Override
     protected void processEntity(Entity entity, float deltaTime) {
         Move move = Move.MAPPER.get(entity);
-        Vector2 moveDirection = move.getDirection();
+        Vector2 moveDirection = move.isDashing() ? move.getDashDirection() : move.getDirection();
         if (moveDirection.isZero()) {
             return;
         }

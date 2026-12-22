@@ -1,36 +1,798 @@
 package io.github.com.group31.save;
 
 import com.badlogic.gdx.Gdx;
-import com.badlogic.gdx.files.FileHandle;
-import com.badlogic.gdx.utils.Json;
+import com.badlogic.gdx.utils.JsonReader;
+import com.badlogic.gdx.utils.JsonValue;
+import com.badlogic.gdx.utils.JsonWriter;
+import io.github.com.group31.asset.MapAsset;
+import io.github.com.group31.combat.Weapon;
 
+import java.io.IOException;
+import java.io.StringWriter;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * Desktop-focused save persistence with strict JSON AST validation (no reflective class
+ * deserialization), bounded numeric sanitization, unique owned temp siblings under
+ * {@code save.json.*}, atomic replacement, and preservation of malformed bytes before replacement.
+ */
 public class SaveService {
-    private static final String SAVE_FILE = "save.json";
-    private final Json json;
+    public static final String SAVE_FILE = "save.json";
+    public static final float DEFAULT_MAX_HP = 20f;
+    public static final float MIN_PLAYER_HP = 1f;
+    public static final float MAX_PLAYER_HP = 200f;
+    public static final int MAX_PLAYER_LEVEL = 999;
+    public static final float MAX_PLAYER_XP = MAX_PLAYER_LEVEL * 100f;
+    public static final int MAX_ITEM_COUNT = 999_999;
+    public static final int MAX_QUEST_STAGE = 11;
+    public static final int MAX_SLIMES_DEFEATED = 4;
+
+    private static final String TAG = "SaveService";
+    private static final Set<String> KNOWN_KEYS = Set.of(
+        "playerX", "playerY", "playerHp", "playerMaxHp", "playerXp", "playerLevel",
+        "mapName", "playerPotions", "playerCoins", "playerKeys", "playerGoldKeys",
+        "playerSilverKeys", "playerSoothingHerbs", "playerJungleMapKeys",
+        "questStage", "slimesDefeated", "unlockedWeapons", "currentWeaponIndex"
+    );
+
+    private final Path explicitPath;
 
     public SaveService() {
-        this.json = new Json();
+        this.explicitPath = null;
     }
 
+    public SaveService(Path savePath) {
+        this.explicitPath = savePath;
+    }
+
+    public Path getSavePath() {
+        if (explicitPath != null) {
+            return explicitPath;
+        }
+        if (Gdx.files != null) {
+            return Gdx.files.local(SAVE_FILE).file().toPath();
+        }
+        return Path.of(SAVE_FILE);
+    }
+
+    /**
+     * Returns true unless the save path is confirmed absent. Inaccessible or non-regular paths
+     * stay visible so Continue can report an explicit I/O error instead of silently hiding data.
+     */
     public boolean hasSaveFile() {
-        return Gdx.files.local(SAVE_FILE).exists();
+        return !Files.notExists(getSavePath());
     }
 
-    public void clearSave() {
-        if (hasSaveFile()) {
-            Gdx.files.local(SAVE_FILE).delete();
+    /**
+     * Explicit New Game cleanup. Returns true only if the save path is confirmed absent or was
+     * cleanly removed (backing up malformed bytes first). Returns false on any I/O failure.
+     */
+    public boolean clearSave() {
+        Path target = getSavePath();
+        PathState state = probePathState(target);
+        if (state == PathState.MISSING) {
+            return true;
+        }
+        if (state != PathState.REGULAR_FILE) {
+            logError("Cannot clear save: path is not a readable regular file: " + target);
+            return false;
+        }
+        try {
+            byte[] existing = Files.readAllBytes(target);
+            if (!parseAndValidateBytes(existing).isSuccess()) {
+                if (preserveCorruptBytes(target, existing) == null) {
+                    logError("Aborting clearSave because malformed save backup could not be written");
+                    return false;
+                }
+            }
+            Files.deleteIfExists(target);
+            return true;
+        } catch (NoSuchFileException e) {
+            return true;
+        } catch (IOException | SecurityException e) {
+            logError("Failed to clear save file: " + e.getMessage());
+            return false;
         }
     }
 
-    public void save(SaveData data) {
-        FileHandle file = Gdx.files.local(SAVE_FILE);
-        String jsonStr = json.toJson(data);
-        file.writeString(jsonStr, false);
+    /**
+     * Atomically persists validated living player state to {@code save.json}.
+     * Never writes dead or non-finite state, preserves malformed existing bytes before
+     * replacement, uses unique owned temp siblings, and leaves prior data untouched on failure.
+     */
+    public boolean save(SaveData data) {
+        if (!isValidLivingData(data)) {
+            logError("Refusing to save invalid or non-living SaveData");
+            return false;
+        }
+
+        SaveData normalized = copyAndNormalize(data);
+        String jsonText;
+        try {
+            jsonText = serialize(normalized);
+        } catch (IOException e) {
+            logError("Failed to serialize save data: " + e.getMessage());
+            return false;
+        }
+        byte[] newBytes = jsonText.getBytes(StandardCharsets.UTF_8);
+
+        Path target = getSavePath();
+        PathState state = probePathState(target);
+        if (state == PathState.DIRECTORY || state == PathState.INACCESSIBLE) {
+            logError("Cannot save: target path is a directory or inaccessible: " + target);
+            return false;
+        }
+
+        Path parent = parentDirectoryOf(target);
+        if (!Files.exists(parent)) {
+            try {
+                Files.createDirectories(parent);
+            } catch (IOException | SecurityException e) {
+                logError("Failed to create save directory: " + e.getMessage());
+                return false;
+            }
+        } else if (!Files.isDirectory(parent)) {
+            logError("Save parent path is not a directory: " + parent);
+            return false;
+        }
+
+        if (state == PathState.REGULAR_FILE) {
+            byte[] existingBytes;
+            try {
+                existingBytes = Files.readAllBytes(target);
+            } catch (IOException | SecurityException e) {
+                logError("Existing save file is unreadable; aborting overwrite to protect data: " + e.getMessage());
+                return false;
+            }
+            if (!parseAndValidateBytes(existingBytes).isSuccess()) {
+                if (preserveCorruptBytes(target, existingBytes) == null) {
+                    logError("Could not preserve malformed save bytes; aborting overwrite");
+                    return false;
+                }
+            }
+        }
+
+        Path ownedTemp = null;
+        try {
+            ownedTemp = Files.createTempFile(parent, baseNameOf(target) + ".tmp.", ".part");
+            writeBytesWithSync(ownedTemp, newBytes);
+            replaceTargetFile(ownedTemp, target);
+            ownedTemp = null; // moved into place
+            return true;
+        } catch (IOException | SecurityException e) {
+            logError("Failed to write save file safely: " + e.getMessage());
+            return false;
+        } finally {
+            deleteQuietly(ownedTemp);
+        }
     }
 
+    /**
+     * Loads and validates {@code save.json}, returning {@code null} when missing, unreadable,
+     * or malformed. Never mutates or deletes the file on failure.
+     */
     public SaveData load() {
-        if (!hasSaveFile()) return null;
-        FileHandle file = Gdx.files.local(SAVE_FILE);
-        return json.fromJson(SaveData.class, file.readString());
+        LoadResult result = loadResult();
+        return result.isSuccess() ? result.getData() : null;
+    }
+
+    /**
+     * Loads and validates {@code save.json}, distinguishing confirmed absence ({@code MISSING}),
+     * I/O or accessibility errors ({@code IO_ERROR}), and corrupt/invalid content ({@code MALFORMED}).
+     * Never mutates or deletes the file on failure.
+     */
+    public LoadResult loadResult() {
+        Path path = getSavePath();
+        PathState state = probePathState(path);
+        if (state == PathState.MISSING) {
+            return LoadResult.missing();
+        }
+        if (state == PathState.DIRECTORY) {
+            logError("Save path is a directory: " + path);
+            return LoadResult.ioError("Save path is a directory");
+        }
+        if (state == PathState.INACCESSIBLE) {
+            logError("Save path is inaccessible: " + path);
+            return LoadResult.ioError("Save path is inaccessible");
+        }
+
+        byte[] rawBytes;
+        try {
+            rawBytes = Files.readAllBytes(path);
+        } catch (NoSuchFileException e) {
+            return LoadResult.missing();
+        } catch (IOException | SecurityException e) {
+            logError("Failed to read save file: " + e.getMessage());
+            return LoadResult.ioError("Failed to read save file: " + e.getMessage());
+        }
+
+        LoadResult result = parseAndValidateBytes(rawBytes);
+        if (!result.isSuccess()) {
+            logError("Save file validation failed: " + result.getMessage());
+        }
+        return result;
+    }
+
+    public static LoadResult parseAndValidateBytes(byte[] rawBytes) {
+        if (rawBytes == null || rawBytes.length == 0) {
+            return LoadResult.malformed("Save file is empty");
+        }
+        return parseAndValidate(new String(rawBytes, StandardCharsets.UTF_8));
+    }
+
+    public static LoadResult parseAndValidate(String jsonText) {
+        if (jsonText == null || jsonText.isBlank()) {
+            return LoadResult.malformed("Save file is blank");
+        }
+
+        JsonValue root;
+        try {
+            root = new JsonReader().parse(jsonText);
+        } catch (RuntimeException e) {
+            return LoadResult.malformed("Invalid JSON syntax: " + e.getMessage());
+        }
+
+        if (root == null || !root.isObject()) {
+            return LoadResult.malformed("Save root must be a JSON object");
+        }
+
+        int recognizedFields = 0;
+        for (JsonValue child = root.child; child != null; child = child.next) {
+            if (child.name != null && KNOWN_KEYS.contains(child.name)) {
+                recognizedFields++;
+            }
+        }
+        if (recognizedFields == 0) {
+            return LoadResult.malformed("No recognized save fields found");
+        }
+
+        try {
+            SaveData data = new SaveData();
+            data.mapName = readOptionalString(root, "mapName");
+
+            Float px = readOptionalFiniteFloat(root, "playerX");
+            Float py = readOptionalFiniteFloat(root, "playerY");
+            if (px != null && py != null) {
+                data.playerX = px;
+                data.playerY = py;
+                data.hasValidPosition = true;
+            }
+
+            Float hp = readOptionalFiniteFloat(root, "playerHp");
+            Float maxHp = readOptionalFiniteFloat(root, "playerMaxHp");
+            if (maxHp != null && maxHp <= 0f) {
+                return LoadResult.malformed("playerMaxHp must be > 0");
+            }
+            if (hp != null && hp <= 0f) {
+                return LoadResult.malformed("playerHp must be > 0");
+            }
+            data.playerMaxHp = (maxHp != null) ? maxHp : (hp != null && hp > DEFAULT_MAX_HP ? hp : DEFAULT_MAX_HP);
+            data.playerHp = (hp != null) ? hp : data.playerMaxHp;
+
+            Float xp = readOptionalFiniteFloat(root, "playerXp");
+            Integer level = readOptionalInt(root, "playerLevel");
+            data.playerXp = (xp != null) ? xp : 0f;
+            data.playerLevel = (level != null) ? level : 1;
+
+            data.playerPotions = readOptionalIntOrZero(root, "playerPotions");
+            data.playerCoins = readOptionalIntOrZero(root, "playerCoins");
+            data.playerKeys = readOptionalIntOrZero(root, "playerKeys");
+            data.playerGoldKeys = readOptionalIntOrZero(root, "playerGoldKeys");
+            data.playerSilverKeys = readOptionalIntOrZero(root, "playerSilverKeys");
+            data.playerSoothingHerbs = readOptionalIntOrZero(root, "playerSoothingHerbs");
+            data.playerJungleMapKeys = readOptionalIntOrZero(root, "playerJungleMapKeys");
+
+            data.questStage = readOptionalIntOrZero(root, "questStage");
+            data.slimesDefeated = readOptionalIntOrZero(root, "slimesDefeated");
+            data.currentWeaponIndex = readOptionalIntOrZero(root, "currentWeaponIndex");
+            data.unlockedWeapons = readWeaponList(root.get("unlockedWeapons"));
+
+            MapAsset resolvedMap = normalizeInPlace(data);
+            return LoadResult.ok(data, resolvedMap);
+        } catch (ValidationException e) {
+            return LoadResult.malformed(e.getMessage());
+        }
+    }
+
+    public static boolean isValidLivingData(SaveData data) {
+        return data != null
+            && Float.isFinite(data.playerHp) && data.playerHp > 0f
+            && Float.isFinite(data.playerMaxHp) && data.playerMaxHp > 0f
+            && Float.isFinite(data.playerX) && Float.isFinite(data.playerY)
+            && Float.isFinite(data.playerXp);
+    }
+
+    public static MapAsset parseMapAsset(String mapName) {
+        if (mapName == null || mapName.isBlank()) return null;
+        try {
+            return MapAsset.valueOf(mapName.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    public static Weapon parseWeaponName(String weaponName) {
+        if (weaponName == null || weaponName.isBlank()) return null;
+        try {
+            return Weapon.valueOf(weaponName.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * Shared normalization and safe numeric bounding used by both read and write paths.
+     */
+    private static MapAsset normalizeInPlace(SaveData data) {
+        MapAsset resolvedMap = parseMapAsset(data.mapName);
+        if (resolvedMap != null) {
+            data.mapName = resolvedMap.name();
+            data.hasValidMap = true;
+        } else {
+            resolvedMap = MapAsset.ICEMAP1;
+            data.mapName = resolvedMap.name();
+            data.hasValidMap = false;
+            data.hasValidPosition = false;
+        }
+
+        data.playerMaxHp = clampFloat(data.playerMaxHp, MIN_PLAYER_HP, MAX_PLAYER_HP);
+        data.playerHp = Math.min(data.playerHp, data.playerMaxHp);
+        data.playerLevel = clampInt(data.playerLevel, 1, MAX_PLAYER_LEVEL);
+        data.playerXp = clampFloat(data.playerXp, 0f, MAX_PLAYER_XP);
+
+        data.playerPotions = clampInt(data.playerPotions, 0, MAX_ITEM_COUNT);
+        data.playerCoins = clampInt(data.playerCoins, 0, MAX_ITEM_COUNT);
+        data.playerKeys = clampInt(data.playerKeys, 0, MAX_ITEM_COUNT);
+        data.playerGoldKeys = clampInt(data.playerGoldKeys, 0, MAX_ITEM_COUNT);
+        data.playerSilverKeys = clampInt(data.playerSilverKeys, 0, MAX_ITEM_COUNT);
+        data.playerSoothingHerbs = clampInt(data.playerSoothingHerbs, 0, MAX_ITEM_COUNT);
+        data.playerJungleMapKeys = clampInt(data.playerJungleMapKeys, 0, MAX_ITEM_COUNT);
+
+        data.questStage = clampInt(data.questStage, 0, MAX_QUEST_STAGE);
+        data.slimesDefeated = clampInt(data.slimesDefeated, 0, MAX_SLIMES_DEFEATED);
+
+        List<Weapon> validWeapons = new ArrayList<>();
+        Weapon selected = null;
+        if (data.unlockedWeapons != null) {
+            for (int i = 0; i < data.unlockedWeapons.size(); i++) {
+                Weapon parsed = parseWeaponName(data.unlockedWeapons.get(i));
+                if (parsed != null) {
+                    if (i == data.currentWeaponIndex) {
+                        selected = parsed;
+                    }
+                    if (!validWeapons.contains(parsed)) {
+                        validWeapons.add(parsed);
+                    }
+                }
+            }
+        }
+        if (!validWeapons.contains(Weapon.FIST)) {
+            validWeapons.add(0, Weapon.FIST);
+        }
+
+        List<String> weaponNames = new ArrayList<>(validWeapons.size());
+        for (Weapon w : validWeapons) {
+            weaponNames.add(w.name());
+        }
+        data.unlockedWeapons = weaponNames;
+        data.currentWeaponIndex = (selected != null)
+            ? validWeapons.indexOf(selected)
+            : Math.max(0, validWeapons.indexOf(Weapon.FIST));
+        return resolvedMap;
+    }
+
+    private static SaveData copyAndNormalize(SaveData src) {
+        SaveData copy = new SaveData();
+        copy.playerX = src.playerX;
+        copy.playerY = src.playerY;
+        copy.playerHp = src.playerHp;
+        copy.playerMaxHp = src.playerMaxHp;
+        copy.playerXp = src.playerXp;
+        copy.playerLevel = src.playerLevel;
+        copy.mapName = src.mapName;
+        copy.playerPotions = src.playerPotions;
+        copy.playerCoins = src.playerCoins;
+        copy.playerKeys = src.playerKeys;
+        copy.playerGoldKeys = src.playerGoldKeys;
+        copy.playerSilverKeys = src.playerSilverKeys;
+        copy.playerSoothingHerbs = src.playerSoothingHerbs;
+        copy.playerJungleMapKeys = src.playerJungleMapKeys;
+        copy.questStage = src.questStage;
+        copy.slimesDefeated = src.slimesDefeated;
+        copy.unlockedWeapons = src.unlockedWeapons != null ? new ArrayList<>(src.unlockedWeapons) : null;
+        copy.currentWeaponIndex = src.currentWeaponIndex;
+        copy.hasValidPosition = src.hasValidPosition;
+        normalizeInPlace(copy);
+        return copy;
+    }
+
+    private static List<String> readWeaponList(JsonValue weaponsVal) throws ValidationException {
+        if (weaponsVal == null || weaponsVal.isNull()) {
+            return null;
+        }
+        JsonValue arrayNode;
+        if (weaponsVal.isArray()) {
+            arrayNode = weaponsVal;
+        } else if (weaponsVal.isObject()) {
+            // Legacy LibGDX Json List<String>: {class:java.util.ArrayList,items:[...]}.
+            // Ignore "class" completely without reflective class loading.
+            JsonValue itemsNode = weaponsVal.get("items");
+            if (itemsNode != null && itemsNode.isArray()) {
+                arrayNode = itemsNode;
+            } else {
+                throw new ValidationException("unlockedWeapons object must contain an items array");
+            }
+        } else {
+            throw new ValidationException("unlockedWeapons must be an array");
+        }
+
+        List<String> raw = new ArrayList<>();
+        for (JsonValue item = arrayNode.child; item != null; item = item.next) {
+            if (item.isNull()) {
+                raw.add(null);
+            } else if (item.isString()) {
+                raw.add(item.asString());
+            } else {
+                throw new ValidationException("unlockedWeapons entries must be strings or null");
+            }
+        }
+        return raw;
+    }
+
+    private static String serialize(SaveData data) throws IOException {
+        StringWriter sw = new StringWriter(512);
+        JsonWriter writer = new JsonWriter(sw);
+        writer.setOutputType(JsonWriter.OutputType.json);
+        writer.object();
+        writer.name("playerX").value(data.playerX);
+        writer.name("playerY").value(data.playerY);
+        writer.name("playerHp").value(data.playerHp);
+        writer.name("playerMaxHp").value(data.playerMaxHp);
+        writer.name("playerXp").value(data.playerXp);
+        writer.name("playerLevel").value(data.playerLevel);
+        writer.name("mapName").value(data.mapName);
+        writer.name("playerPotions").value(data.playerPotions);
+        writer.name("playerCoins").value(data.playerCoins);
+        writer.name("playerKeys").value(data.playerKeys);
+        writer.name("playerGoldKeys").value(data.playerGoldKeys);
+        writer.name("playerSilverKeys").value(data.playerSilverKeys);
+        writer.name("playerSoothingHerbs").value(data.playerSoothingHerbs);
+        writer.name("playerJungleMapKeys").value(data.playerJungleMapKeys);
+        writer.name("questStage").value(data.questStage);
+        writer.name("slimesDefeated").value(data.slimesDefeated);
+        writer.array("unlockedWeapons");
+        for (String w : data.unlockedWeapons) {
+            writer.value(w);
+        }
+        writer.pop();
+        writer.name("currentWeaponIndex").value(data.currentWeaponIndex);
+        writer.pop();
+        writer.flush();
+        return sw.toString();
+    }
+
+    private Path preserveCorruptBytes(Path target, byte[] corruptBytes) {
+        Path parent = parentDirectoryOf(target);
+        String baseName = baseNameOf(target);
+        Path ownedTemp = null;
+        try {
+            for (int attempt = 0; attempt < 100; attempt++) {
+                Path candidate = parent.resolve(attempt == 0
+                    ? baseName + ".corrupt"
+                    : baseName + ".corrupt." + attempt);
+                PathState state = probePathState(candidate);
+                if (state == PathState.REGULAR_FILE) {
+                    try {
+                        if (Arrays.equals(Files.readAllBytes(candidate), corruptBytes)) {
+                            return candidate;
+                        }
+                    } catch (IOException | SecurityException ignored) {
+                    }
+                    continue;
+                }
+                if (state != PathState.MISSING) {
+                    continue;
+                }
+
+                if (ownedTemp == null) {
+                    ownedTemp = Files.createTempFile(parent, baseName + ".corrupt.", ".tmp");
+                    writeBytesWithSync(ownedTemp, corruptBytes);
+                }
+
+                // Prefer atomic link-without-overwrite; fall back to non-replacing move.
+                try {
+                    Files.createLink(candidate, ownedTemp);
+                    deleteQuietly(ownedTemp);
+                    ownedTemp = null;
+                    return candidate;
+                } catch (FileAlreadyExistsException e) {
+                    continue;
+                } catch (UnsupportedOperationException | IOException linkUnsupported) {
+                    try {
+                        Files.move(ownedTemp, candidate);
+                        ownedTemp = null;
+                        return candidate;
+                    } catch (FileAlreadyExistsException e) {
+                        continue;
+                    }
+                }
+            }
+            return null;
+        } catch (IOException | SecurityException e) {
+            return null;
+        } finally {
+            deleteQuietly(ownedTemp);
+        }
+    }
+
+    /**
+     * Replaces {@code target} with {@code ownedTemp} atomically where supported, falling back to
+     * an owned unique rollback sibling so pre-existing siblings are never clobbered. Separates
+     * backup preparation from replacement failure so an incomplete backup is never restored,
+     * restores exact prior bytes even if a partial target remains, and retains a complete backup
+     * with its path reported in the error if restoration itself fails.
+     */
+    protected void replaceTargetFile(Path ownedTemp, Path target) throws IOException {
+        try {
+            moveAtomic(ownedTemp, target);
+            return;
+        } catch (AtomicMoveNotSupportedException ignored) {
+            // Fall through to rollback-protected replacement
+        }
+
+        Path parent = parentDirectoryOf(target);
+        Path ownedRollback = null;
+        boolean backupReady = false;
+        if (probePathState(target) == PathState.REGULAR_FILE) {
+            try {
+                ownedRollback = Files.createTempFile(parent, baseNameOf(target) + ".bak.", ".tmp");
+                copyReplacing(target, ownedRollback);
+                backupReady = true;
+            } catch (IOException | SecurityException prepEx) {
+                deleteQuietly(ownedRollback);
+                throw prepEx;
+            }
+        }
+
+        try {
+            moveReplacing(ownedTemp, target);
+            deleteQuietly(ownedRollback);
+        } catch (IOException | SecurityException moveEx) {
+            if (backupReady && ownedRollback != null) {
+                try {
+                    restoreBackup(ownedRollback, target);
+                } catch (IOException | SecurityException restoreEx) {
+                    IOException combined = new IOException(
+                        "Replacement failed and restore failed; complete backup retained at " + ownedRollback,
+                        moveEx
+                    );
+                    combined.addSuppressed(restoreEx);
+                    throw combined;
+                }
+            }
+            throw moveEx;
+        }
+    }
+
+    protected void restoreBackup(Path ownedRollback, Path target) throws IOException {
+        try {
+            moveAtomic(ownedRollback, target);
+        } catch (AtomicMoveNotSupportedException ignored) {
+            copyReplacing(ownedRollback, target);
+            deleteQuietly(ownedRollback);
+        }
+    }
+
+    protected void moveAtomic(Path source, Path target) throws IOException {
+        Files.move(source, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    protected void moveReplacing(Path source, Path target) throws IOException {
+        Files.move(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    protected void copyReplacing(Path source, Path target) throws IOException {
+        Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+    }
+
+    private static PathState probePathState(Path path) {
+        try {
+            BasicFileAttributes attrs = Files.readAttributes(path, BasicFileAttributes.class);
+            if (attrs.isRegularFile()) {
+                return PathState.REGULAR_FILE;
+            }
+            return attrs.isDirectory() ? PathState.DIRECTORY : PathState.INACCESSIBLE;
+        } catch (NoSuchFileException e) {
+            return PathState.MISSING;
+        } catch (IOException | SecurityException e) {
+            return PathState.INACCESSIBLE;
+        }
+    }
+
+    private static Path parentDirectoryOf(Path target) {
+        Path parent = target.toAbsolutePath().normalize().getParent();
+        return parent != null ? parent : Path.of(".").toAbsolutePath().normalize();
+    }
+
+    private static String baseNameOf(Path target) {
+        Path fileName = target.getFileName();
+        return fileName != null ? fileName.toString() : SAVE_FILE;
+    }
+
+    private static void writeBytesWithSync(Path file, byte[] bytes) throws IOException {
+        try (FileChannel channel = FileChannel.open(
+            file,
+            StandardOpenOption.WRITE,
+            StandardOpenOption.TRUNCATE_EXISTING
+        )) {
+            ByteBuffer buffer = ByteBuffer.wrap(bytes);
+            while (buffer.hasRemaining()) {
+                channel.write(buffer);
+            }
+            channel.force(true);
+        }
+    }
+
+    private static void deleteQuietly(Path path) {
+        if (path == null) return;
+        try {
+            Files.deleteIfExists(path);
+        } catch (IOException | SecurityException ignored) {
+        }
+    }
+
+    private static Float readOptionalFiniteFloat(JsonValue root, String key) throws ValidationException {
+        JsonValue val = root.get(key);
+        if (val == null) return null;
+        if (!val.isNumber()) {
+            throw new ValidationException("Field '" + key + "' must be a finite number");
+        }
+        double d = val.asDouble();
+        float f = (float) d;
+        if (!Double.isFinite(d) || !Float.isFinite(f)) {
+            throw new ValidationException("Field '" + key + "' must be finite");
+        }
+        return f;
+    }
+
+    private static Integer readOptionalInt(JsonValue root, String key) throws ValidationException {
+        JsonValue val = root.get(key);
+        if (val == null) return null;
+        if (!val.isNumber()) {
+            throw new ValidationException("Field '" + key + "' must be an integer");
+        }
+        if (val.isLong()) {
+            long l = val.asLong();
+            if (l < Integer.MIN_VALUE || l > Integer.MAX_VALUE) {
+                throw new ValidationException("Field '" + key + "' out of int range");
+            }
+            return (int) l;
+        }
+        double d = val.asDouble();
+        if (!Double.isFinite(d) || d != Math.rint(d) || d < Integer.MIN_VALUE || d > Integer.MAX_VALUE) {
+            throw new ValidationException("Field '" + key + "' must be a finite integer");
+        }
+        return (int) d;
+    }
+
+    private static int readOptionalIntOrZero(JsonValue root, String key) throws ValidationException {
+        Integer v = readOptionalInt(root, key);
+        return v != null ? v : 0;
+    }
+
+    private static String readOptionalString(JsonValue root, String key) throws ValidationException {
+        JsonValue val = root.get(key);
+        if (val == null || val.isNull()) return null;
+        if (!val.isString()) {
+            throw new ValidationException("Field '" + key + "' must be a string");
+        }
+        return val.asString();
+    }
+
+    private static int clampInt(int value, int min, int max) {
+        return Math.max(min, Math.min(value, max));
+    }
+
+    private static float clampFloat(float value, float min, float max) {
+        return Math.max(min, Math.min(value, max));
+    }
+
+    private static void logError(String message) {
+        if (Gdx.app != null) {
+            Gdx.app.error(TAG, message);
+        }
+    }
+
+    private enum PathState {
+        MISSING,
+        REGULAR_FILE,
+        DIRECTORY,
+        INACCESSIBLE
+    }
+
+    private static final class ValidationException extends Exception {
+        ValidationException(String message) {
+            super(message);
+        }
+    }
+
+    public enum LoadStatus {
+        OK,
+        MISSING,
+        MALFORMED,
+        IO_ERROR
+    }
+
+    public static final class LoadResult {
+        private final LoadStatus status;
+        private final SaveData data;
+        private final MapAsset mapAsset;
+        private final String message;
+
+        private LoadResult(LoadStatus status, SaveData data, MapAsset mapAsset, String message) {
+            this.status = status;
+            this.data = data;
+            this.mapAsset = mapAsset;
+            this.message = message;
+        }
+
+        public static LoadResult ok(SaveData data, MapAsset mapAsset) {
+            return new LoadResult(LoadStatus.OK, data, mapAsset, null);
+        }
+
+        public static LoadResult missing() {
+            return new LoadResult(LoadStatus.MISSING, null, MapAsset.ICEMAP1, "Save file not found");
+        }
+
+        public static LoadResult malformed(String message) {
+            return new LoadResult(LoadStatus.MALFORMED, null, MapAsset.ICEMAP1, message);
+        }
+
+        public static LoadResult ioError(String message) {
+            return new LoadResult(LoadStatus.IO_ERROR, null, MapAsset.ICEMAP1, message);
+        }
+
+        public LoadStatus getStatus() {
+            return status;
+        }
+
+        public boolean isSuccess() {
+            return status == LoadStatus.OK && data != null;
+        }
+
+        public boolean isFailure() {
+            return status == LoadStatus.MALFORMED || status == LoadStatus.IO_ERROR;
+        }
+
+        public SaveData getData() {
+            return data;
+        }
+
+        public MapAsset getMapAsset() {
+            return mapAsset;
+        }
+
+        public boolean hasValidMap() {
+            return data != null && data.hasValidMap;
+        }
+
+        public String getMessage() {
+            return message;
+        }
     }
 }
