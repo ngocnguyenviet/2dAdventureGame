@@ -43,6 +43,11 @@ public class QuestManager {
     private final Map<String, Boolean> earlyVillageSlimeKills = new LinkedHashMap<>();
     private int earlyUntrackedVillageSlimes = 0;
     private String currentMapName = "";
+    // Keep stage 20 stable for native NamPhong saves.
+    private static final int GUARDIAN_DOWN = 1;
+    private static final int CACHE_OPEN = 2;
+    private static final int CURED = 3;
+    private int dungeonProgress;
     private TiledAshleyConfigurator configurator;
     private int frostOreCount = 0;
     private boolean hasSacredSpringWater = false;
@@ -213,6 +218,7 @@ public class QuestManager {
         this.earlyVillageSlimeKills.clear();
         this.earlyUntrackedVillageSlimes = 0;
         this.currentMapName = "";
+        dungeonProgress = 0;
         this.frostOreCount = 0;
         this.hasSacredSpringWater = false;
         this.hasFrozenHeart = false;
@@ -301,6 +307,7 @@ public class QuestManager {
         this.bowTrainingOffered = false;
         this.wandRewardOffered = false;
         this.currentStage = clampedStage;
+        dungeonProgress = 0;
         if (clampedStage >= 9) {
             this.forestCoinCollected = true;
             this.forestCupCollected = true;
@@ -317,6 +324,100 @@ public class QuestManager {
         String title = getQuestTitle();
         String objective = getQuestObjective();
         viewModel.updateQuestInfo(title, objective);
+    }
+
+    public int getDungeonProgress() { return dungeonProgress; }
+
+    public void restoreDungeonProgress(int saved) {
+        dungeonProgress = currentStage == 20 && saved >= 0 && saved <= CURED ? saved : 0;
+    }
+
+    private boolean carriesLeaf() {
+        Inventory inv = player == null ? null : Inventory.MAPPER.get(player);
+        return inv != null && inv.getItemCount(Item.Type.LAUREL_LEAF) > 0;
+    }
+
+    public boolean canLeaveSanctum() {
+        return dungeonProgress >= CACHE_OPEN;
+    }
+
+    public void onGuardianDefeated() {
+        if (currentStage != 20 || !"DUNGEONMAP3".equals(currentMapName) || dungeonProgress != 0) return;
+        dungeonProgress = GUARDIAN_DOWN;
+        showFloating("[GOLD]The seal broke! Take the Laurel Leaf where the guardian fell.[]");
+        updateQuestHUD();
+    }
+
+    public void onLaurelPickup(Entity collector) {
+        player = collector;
+        if (dungeonProgress == GUARDIAN_DOWN) {
+            showFloating("[GOLD]Laurel Leaf found! Press E at the chest by the north gate.[]");
+            updateQuestHUD();
+        }
+    }
+
+    public boolean claimGuardianCache(Entity collector) {
+        player = collector;
+        if (!"DUNGEONMAP3".equals(currentMapName) || currentStage != 20 || dungeonProgress >= CACHE_OPEN) return false;
+        if (dungeonProgress != GUARDIAN_DOWN || !carriesLeaf()) {
+            showFloating(dungeonProgress == 0 ? "[RED]Defeat the guardian to break the seal![]"
+                : "[YELLOW]The Laurel Leaf unlocks this chest. Take it first![]");
+            return false;
+        }
+        Inventory inv = Inventory.MAPPER.get(player);
+        inv.addItem(Item.Type.COIN, 50);
+        dungeonProgress = CACHE_OPEN;
+        if (viewModel != null) viewModel.updateInventory(inv);
+        showFloating("[GOLD]Treasure: 50 coins! Take the leaf north, then south through Ice Land.[]");
+        updateQuestHUD();
+        return true;
+    }
+
+    private void restoreSanctum() {
+        // A carried leaf in an older save is proof of a prior guardian victory.
+        if (dungeonProgress == 0 && carriesLeaf()) dungeonProgress = GUARDIAN_DOWN;
+        if (!"DUNGEONMAP3".equals(currentMapName) || configurator == null) return;
+        if (dungeonProgress == 0) {
+            showFloating("[GOLD]Break the four green towers to weaken the guardian![]");
+            return;
+        }
+        configurator.removeEntitiesByTileId(15);
+        configurator.removeEntitiesByTileId(16);
+        configurator.removeEntitiesByTileId(17);
+        if (canLeaveSanctum()) configurator.markChestOpenByName("guardian_cache");
+        if (dungeonProgress != CURED && !carriesLeaf() && !configurator.hasItemOfType(Item.Type.LAUREL_LEAF)) {
+            configurator.spawnLaurelLeaf(14f, 11.5f);
+            showFloating("[GOLD]Your Laurel Leaf waits beside the northern chest.[]");
+        }
+    }
+
+    private boolean talkAfterGuardian(Npc npc) {
+        if (currentStage != 20 || dungeonProgress < CACHE_OPEN) return false;
+        boolean monk = "Monk".equalsIgnoreCase(npc.getName());
+        boolean chief = "truong_lang".equalsIgnoreCase(npc.getName());
+        boolean elder = "Old Man".equalsIgnoreCase(npc.getName());
+        boolean villager = "villager".equalsIgnoreCase(npc.getName());
+        if (!monk && !chief && !elder && !villager) return false;
+        if (dungeonProgress == CURED) {
+            npc.setDialogue(new String[]{elder ? "[IDLE]I walked to the well today. I had forgotten how warm the sun could feel."
+                : "[IDLE]The fever is gone. Our village is alive again, thanks to you."});
+        } else if (monk && carriesLeaf()) {
+            Inventory inv = Inventory.MAPPER.get(player);
+            inv.removeItem(Item.Type.LAUREL_LEAF, 1);
+            dungeonProgress = CURED;
+            if (viewModel != null) viewModel.updateInventory(inv);
+            npc.setDialogue(new String[]{
+                "[IDLE]The dust on this leaf matches the Elder's sample. Spores seeped through the dungeon seal.",
+                "[IDLE]Watch. A drop of laurel sap in our herb tea clears the dark stain.",
+                "[IDLE]By dawn the Elder could stand. By noon the last child was free of fever.",
+                "[IDLE]You brought us more than treasure, traveler. You brought us another morning."
+            });
+            updateQuestHUD();
+            showFloating("[GOLD]Journey complete! The village is healed.[]");
+        } else {
+            npc.setDialogue(new String[]{"[IDLE]Bring the Laurel Leaf to the Monk in the northeast of the village. Hurry!"});
+        }
+        return true;
     }
 
     public String getQuestTitle() {
@@ -353,6 +454,10 @@ public class QuestManager {
         }
         if (currentStage == 19) return "Forge the Glacial Blade";
         if (currentStage == 20) {
+            if (dungeonProgress == CURED) return "The Village Is Healed";
+            if (dungeonProgress == CACHE_OPEN) return "Return to the Monk";
+            if (dungeonProgress == GUARDIAN_DOWN) return carriesLeaf() ? "The Guardian Chest" : "The Laurel Leaf";
+            if (currentMapName.startsWith("DUNGEON")) return "The Sealed Sanctum";
             if (!playerOwnsGlacialBlade(player)) return "Claim the Glacial Blade";
             if (!playerHasGoldKey(player)) return "Need the Golden Key";
             return "Enter the Dark Dungeon";
@@ -424,6 +529,15 @@ public class QuestManager {
             }
             case 19 -> "Return north to the Blacksmith on Ice 3 with Frost-Iron, Sacred Spring Water, and the Frozen Heart.";
             case 20 -> {
+                if (dungeonProgress == CURED) yield "The Laurel Leaf cured the village. Visit the Elder in his hut or keep exploring.";
+                if (dungeonProgress == CACHE_OPEN) yield "Leave by the north gate. Go south through Ice Land to the village. Give the Laurel Leaf to the Monk in the northeast.";
+                if (dungeonProgress == GUARDIAN_DOWN) yield carriesLeaf()
+                    ? "Open the chest by the north gate in the guardian room with E. The leaf will unlock it."
+                    : "Take the Laurel Leaf where the guardian fell. After a return it waits by the northern chest.";
+                if ("DUNGEONMAP3".equals(currentMapName)) yield "Destroy the green towers in the four corners. Then defeat the guardian and take the Laurel Leaf for the cure.";
+                if ("DUNGEONMAP4".equals(currentMapName)) yield "Cross the maze to the northern exit. Follow the corridors and look for doors that open as you approach.";
+                if (currentMapName.startsWith("DUNGEON")) yield "Find the northern passage. The guardian of the Laurel Leaf waits beyond the maze and the vault.";
+
                 if (!playerOwnsGlacialBlade(player)) {
                     yield "Press E beside the Blacksmith on Ice 3 to pick up the forged Glacial Blade before entering the Dark Dungeon.";
                 }
@@ -453,6 +567,9 @@ public class QuestManager {
      * or null when travel is allowed.
      */
     public String checkPortalGate(MapAsset currentMap, MapAsset targetMap, Entity player) {
+        if (currentMap == MapAsset.DUNGEONMAP3 && targetMap == MapAsset.ICEMAP3 && !canLeaveSanctum()) {
+            return dungeonProgress == 0 ? "[RED]The guardian still guards this passage![]" : "[GOLD]Take the leaf and open the northern chest first![]";
+        }
         String villageGate = checkVillageExitGate(currentMap, targetMap, player);
         if (villageGate != null) {
             return villageGate;
@@ -581,6 +698,7 @@ public class QuestManager {
         checkGoldKeyPickup(player);
         checkMagicShardPickup(player);
         checkMapEnter(mapName, player);
+        if (currentStage == 20) restoreSanctum();
 
         if (player != null) {
             Inventory inv = Inventory.MAPPER.get(player);
@@ -1074,6 +1192,7 @@ public class QuestManager {
         Npc npc = Npc.MAPPER.get(npcEntity);
         if (npc == null) return;
 
+        if (talkAfterGuardian(npc)) return;
         if ("truong_lang".equalsIgnoreCase(npc.getName())) {
             handleChief(npc, npcEntity, player);
         } else if ("tho_san".equalsIgnoreCase(npc.getName())) {

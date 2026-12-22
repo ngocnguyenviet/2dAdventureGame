@@ -947,9 +947,35 @@ public final class SaveAndQuestRegressionCheck {
             qm.onEnterMap("ICEMAP1", player);
             check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "Early kill recovers after taking water");
 
+            qm.restoreState(20, 4);
+            qm.onEnterMap("ICEMAP3", player);
+            qm.onGuardianDefeated();
+            check(qm.getDungeonProgress() == 0, "Other maps cannot unlock the guardian cache");
+            qm.onEnterMap("DUNGEONMAP3", player);
+            check(!qm.claimGuardianCache(player) && !qm.canLeaveSanctum(), "Living guardian seals the chest and gate");
+            qm.onGuardianDefeated();
+            check(!qm.claimGuardianCache(player) && !qm.canLeaveSanctum(), "Victory requires collecting the leaf");
+            inv.addItem(Item.Type.LAUREL_LEAF, 1);
+            qm.onLaurelPickup(player);
+            qm.restoreState(20, 4);
+            qm.onEnterMap("DUNGEONMAP3", player);
+            check(qm.getDungeonProgress() == 1, "Legacy leaf restores victory");
+            int beforeLoot = inv.getItemCount(Item.Type.COIN);
+            check(qm.claimGuardianCache(player) && qm.canLeaveSanctum(), "Leaf opens the treasure and gate");
+            check(!qm.claimGuardianCache(player) && inv.getItemCount(Item.Type.COIN) == beforeLoot + 50,
+                "Guardian chest pays exactly once");
+            qm.onEnterMap("VILLAGE", player);
+            Entity healer = addNpc(engine, "Monk", 47f, 37f);
+            qm.onTalkToNpc(healer, player);
+            check(qm.getDungeonProgress() == 3 && inv.getItemCount(Item.Type.LAUREL_LEAF) == 0,
+                "Monk uses the leaf for the cure");
+            qm.onTalkToNpc(healer, player);
+            check(qm.getQuestTitle().equals("The Village Is Healed") && inv.getItemCount(Item.Type.COIN) == beforeLoot + 50,
+                "Repeat visits retain the ending");
+
             // New Game reset clears ALL quest progression, partial counters, and ice flags
             qm.reset();
-            check(qm.getStage() == 0 && qm.getSlimesDefeated() == 0
+            check(qm.getStage() == 0 && qm.getSlimesDefeated() == 0 && qm.getDungeonProgress() == 0
                 && qm.getFrostOreCount() == 0 && !qm.isHasSacredSpringWater()
                 && !qm.isHasFrozenHeart() && !qm.isFishingRodSpawned(),
                 "QuestManager.reset clears stage, slimesDefeated, and all ice quest state");
@@ -1063,6 +1089,13 @@ public final class SaveAndQuestRegressionCheck {
             && Long.valueOf(1766424999999L).equals(gdxLoaded.respawnTimes.get("VILLAGE_23"))
             && !gdxLoaded.respawnTimes.containsKey("class"),
             "LibGDX minimal JSON parses exact Long.MAX_VALUE and skips class discriminator without reflection");
+
+        check(gdxLoaded.dungeonProgress == 0, "Native saves default to the original dungeon state");
+        for (int progress : new int[]{1, 2, 3, -1, 4}) {
+            gdxLoaded.dungeonProgress = progress;
+            check(service.save(gdxLoaded) && service.loadResult().getData().dungeonProgress ==
+                (progress >= 1 && progress <= 3 ? progress : 0), "Sanctum state round-trip " + progress);
+        }
 
         // 3. Legacy main (5c0f5f7) save shape (no respawnTimes, no ice flags, stage 7, slimesDefeated=2)
         String mainShape = "{\"mapName\":\"JUNGLEMAP1\",\"playerX\":6,\"playerY\":5,\"playerHp\":16,\"playerMaxHp\":20,\"questStage\":7,\"slimesDefeated\":2,\"unlockedWeapons\":[\"FIST\",\"RUSTY_SWORD\"],\"currentWeaponIndex\":1}";

@@ -1,5 +1,11 @@
 # Independent review log
 
+## E1-R · APPROVED · 2026-12-23
+
+Codex GPT-6.3 Astra High, separate review pass in the fallback session. E1 task_8ddeb07c7e19 and task_9e3bbae8cbc9 on 2563aa8. Reviewed dungeon_map2 and dungeon_map3, QuestManager, SaveData, SaveService, GameScreen, ControllerSystem, DeadSystem, ItemSystem and SaveAndQuestRegressionCheck. Gameplay diff SHA-256 aceb61dc7188f15b820b1b017bfb8275a1ce6a09a6b1a2db07d86c293d82c1ab. New Game clears the substage, an old carried leaf recovers victory and the original stage numbers remain stable. A waiting leaf respawns at the north chest after Continue. The exit restriction applies to the final quest.
+
+Ran bash gradlew --no-daemon build test :lwjgl3:dist --rerun-tasks. Passed 16,116 combat, 549 movement, 5,742 save and quest checks, 164 assets identical and no packaged save. [1,071 frames](namphong/e1/route.txt) in Linux LWJGL3 from the Ice 3 test save with null audio. [Static reachability](namphong/e1/reachability.txt) sampled the Box2D bounds on a 1/6 tile grid with player clearance. Script repositioned between encounters and walked through the final stretches of all four north gates using W. This does not time a full maze traversal. Verified [early denial](namphong/e1/locked.png), immunity, four tower kills with a reload, eight successful boss attacks, [drop](namphong/e1/drop.png), reload, [55 to 105 coins](namphong/e1/treasure.png), no duplicate, [Monk](namphong/e1/cure.png) and [restored ending](namphong/e1/ending.png). Inspected the screenshots. W1 will replace stretched hand rendering.
+
 ## N3I-R · APPROVED · 2026-12-23
 
 Task task_e7bd059f387e and gate task_fce90206f173 on da6ed0e. Gemini Neon High hit quota, then Codex GPT-6.3 Astra High completed the saved patch and reviewed it separately in the same session after the new worker timed out at hook review. Tested diff SHA-256 bc339103c222bda0fca284c7b971d44bef70d75f796cc841e36f2bdfec8a6f14. Reviewed the twelve files above and SaveAndQuestRegressionCheck. SaveService preserves the native flags and QuestManager reconciles inventory at entry. The gate requires the actual sword even through the overload lacking combat information. New tests cover an early kill, water recovery, unlocked weapons, no repeated reward and all gate prerequisites.

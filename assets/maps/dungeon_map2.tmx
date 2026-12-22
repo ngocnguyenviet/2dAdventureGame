@@ -108,7 +108,7 @@
    </properties>
   </object>
   <object id="24" gid="1430" x="406" y="71.6667" width="32" height="32"/>
-  <object id="25" gid="1430" x="390.667" y="164.333" width="32" height="32"/>
+  <object id="25" gid="1430" x="358.667" y="164.333" width="32" height="32"/>
   <object id="26" gid="1430" x="390.667" y="164.333" width="32" height="32">
    <properties>
     <property name="respawnTime" type="float" value="60"/>

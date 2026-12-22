@@ -498,7 +498,9 @@ public class GameScreen extends ScreenAdapter {
         CombatState combatState = CombatState.MAPPER.get(player);
         int questStage = QuestManager.INSTANCE.getStage();
         int investigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
-        if (!isPortalAllowed(currentMap, targetMapAsset, inventory, combatState, questStage, investigationStage)) {
+        boolean missingTreasure = currentMap == MapAsset.DUNGEONMAP3 && targetMapAsset == MapAsset.ICEMAP3
+            && questStage == 20 && !QuestManager.INSTANCE.canLeaveSanctum();
+        if (missingTreasure || !isPortalAllowed(currentMap, targetMapAsset, inventory, combatState, questStage, investigationStage)) {
             if (this.blockedPortalNoticeCooldown <= 0f || targetMapAsset != this.lastBlockedPortalTarget) {
                 String gateMessage = QuestManager.INSTANCE.checkPortalGate(currentMap, targetMapAsset, player);
                 Transform transform = Transform.MAPPER.get(player);
@@ -689,6 +691,7 @@ public class GameScreen extends ScreenAdapter {
         }
 
         data.questStage = QuestManager.INSTANCE.getStage();
+        data.dungeonProgress = QuestManager.INSTANCE.getDungeonProgress();
         data.slimesDefeated = QuestManager.INSTANCE.getSlimesDefeated();
         data.villageInvestigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
         data.hasVillageInvestigationStage = true;
@@ -799,6 +802,7 @@ public class GameScreen extends ScreenAdapter {
             data.fishingRodSpawned,
             data.villageInvestigationStage
         );
+        QuestManager.INSTANCE.restoreDungeonProgress(data.dungeonProgress);
         QuestManager.INSTANCE.restoreIceWorldExtras(
             data.snowSpriteDefeated,
             data.bowTrainingOffered,

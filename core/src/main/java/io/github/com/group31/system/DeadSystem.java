@@ -118,6 +118,10 @@ public class DeadSystem extends IteratingSystem {
             // If it is a green tower, keep it on the map permanently as a ruined structure.
             Tiled tiled = Tiled.MAPPER.get(entity);
             if (isGreenTower(tiled)) {
+                Respawnable tower = Respawnable.MAPPER.get(entity);
+                if (tower != null) {
+                    RespawnState.getInstance().registerDeath(tower.getEntityId(), -1f);
+                }
                 toFinalizeTowers.add(entity);
                 return;
             }
@@ -129,6 +133,7 @@ public class DeadSystem extends IteratingSystem {
 
             if (isGiantBlueSamurai(tiled)) {
                 removeStoneBlockGates();
+                QuestManager.INSTANCE.onGuardianDefeated();
                 Transform transform = Transform.MAPPER.get(entity);
                 if (transform != null && configurator != null) {
                     configurator.spawnLaurelLeaf(transform.getPosition().x, transform.getPosition().y);

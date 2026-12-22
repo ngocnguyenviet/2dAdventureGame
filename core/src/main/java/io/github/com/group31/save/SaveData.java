@@ -23,6 +23,7 @@ public class SaveData {
     public int playerSilverCups;
     public int playerHeartContainers;
     public int playerLaurelLeaves;
+    public int dungeonProgress;
     public int playerMagicShards;
     public int playerFrostOres;
     public int playerFishingRods;

@@ -60,7 +60,7 @@ public class SaveService {
         "playerSilverKeys", "playerSoothingHerbs", "playerJungleMapKeys",
         "playerSilverCups", "playerHeartContainers", "playerLaurelLeaves", "playerMagicShards",
         "playerFrostOres", "playerFishingRods", "playerSacredWaters", "playerFrozenHearts",
-        "questStage", "slimesDefeated", "villageInvestigationStage", "unlockedWeapons", "currentWeaponIndex",
+        "questStage", "dungeonProgress", "slimesDefeated", "villageInvestigationStage", "unlockedWeapons", "currentWeaponIndex",
         "respawnTimes", "frostOreCount", "hasSacredSpringWater", "hasFrozenHeart", "fishingRodSpawned",
         "snowSpriteDefeated", "bowTrainingOffered", "wandRewardOffered",
         "scarecrowHits1", "scarecrowHits2", "scarecrowHits3", "scarecrowSolved",
@@ -325,6 +325,7 @@ public class SaveService {
             data.playerFrozenHearts = readOptionalIntOrZero(root, "playerFrozenHearts");
 
             data.questStage = readOptionalIntOrZero(root, "questStage");
+            data.dungeonProgress = readOptionalIntOrZero(root, "dungeonProgress");
             data.slimesDefeated = readOptionalIntOrZero(root, "slimesDefeated");
             Integer investigation = readOptionalInt(root, "villageInvestigationStage");
             if (investigation != null) {
@@ -436,6 +437,9 @@ public class SaveService {
         data.playerFrozenHearts = clampInt(data.playerFrozenHearts, 0, MAX_ITEM_COUNT);
 
         data.questStage = clampInt(data.questStage, 0, MAX_QUEST_STAGE);
+        if (data.questStage != MAX_QUEST_STAGE || data.dungeonProgress < 0 || data.dungeonProgress > 3) {
+            data.dungeonProgress = 0;
+        }
         data.slimesDefeated = clampInt(data.slimesDefeated, 0, MAX_SLIMES_DEFEATED);
         data.frostOreCount = clampInt(data.frostOreCount, 0, MAX_FROST_ORE_COUNT);
         // Restore inventory-derived progress in QuestManager, preserving the native save flags here.
@@ -579,6 +583,7 @@ public class SaveService {
         copy.playerSacredWaters = src.playerSacredWaters;
         copy.playerFrozenHearts = src.playerFrozenHearts;
         copy.questStage = src.questStage;
+        copy.dungeonProgress = src.dungeonProgress;
         copy.slimesDefeated = src.slimesDefeated;
         copy.villageInvestigationStage = src.villageInvestigationStage;
         copy.hasVillageInvestigationStage = true;
@@ -742,6 +747,7 @@ public class SaveService {
         writer.name("playerSacredWaters").value(data.playerSacredWaters);
         writer.name("playerFrozenHearts").value(data.playerFrozenHearts);
         writer.name("questStage").value(data.questStage);
+        writer.name("dungeonProgress").value(data.dungeonProgress);
         writer.name("slimesDefeated").value(data.slimesDefeated);
         writer.name("villageInvestigationStage").value(data.villageInvestigationStage);
         writer.array("unlockedWeapons");

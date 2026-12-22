@@ -26,7 +26,9 @@ Orca dispatch ctx_5ba2719c01e1 timed out before receiving its brief. Released th
 | N3F-R after revision 1 · task_51ec267dfa6a | APPROVED | Codex | 22,378 assertions, 161 packaged assets, both desktop routes passed. See namphong/n3f. Sword rendering deferred to W1. |
 | N3I · task_e7bd059f387e | APPROVED | Gemini Neon High then Codex GPT-6.3 Astra High | Three ice maps, forge, training, inventory icons and gate. Fixed native flag preservation and added tests. |
 | N3I-R · task_fce90206f173 | APPROVED | Codex High | 22,393 checks, legacy stage 20 and 12 loads, wand kill and dungeon arrival. See namphong/n3i. |
-| E1, W1 | PENDING | Codex GPT-6.3 Astra, separate Codex review | Conclude the dungeon and polish weapon interactions in separate gates. |
+| E1 · task_8ddeb07c7e19 | APPROVED | Codex GPT-6.3 Astra High | Dungeon victory and village cure from 2563aa8. |
+| E1-R · task_9e3bbae8cbc9 | APPROVED | Codex High | 22,407 assertions, all four north gates and one-time reward, cured village after Continue. See namphong/e1. |
+| W1 | PENDING | Codex High | Weapon interactions after E1-R. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
 

@@ -1,0 +1,81 @@
+[frame=0049 step=00] Continue at step 0
+[frame=0058 step=00] DUNGEONMAP2 stage=20 pos=(15.03125,1.28125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0091 step=01] DUNGEONMAP4 stage=20 pos=(53.9375,1.8125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0124 step=02] DUNGEONMAP1 stage=20 pos=(15.171875,1.328125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0157 step=03] DUNGEONMAP3 stage=20 pos=(13.547368,1.0526314) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0168 step=04] DUNGEONMAP3 stage=20 pos=(13.53,6.7799997) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0168 step=04] TARGET 14.5 13.5
+[frame=0179 step=05] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0190 step=06] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0190 step=06] strike 9 at (11.577082,9.675035) hp=800.0 size=(6.0,3.0)
+[frame=0211 step=07] DUNGEONMAP3 stage=20 pos=(13.607081,8.805036) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.841648
+[frame=0211 step=07] strike 4 at (5.0,16.0) hp=200.0 size=(2.0,2.0)
+[frame=0232 step=08] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0232 step=08] strike 4 at (5.0,16.0) hp=100.0 size=(2.0,2.0)
+[frame=0253 step=09] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0364 step=10] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0375 step=11] Continue at step 11
+[frame=0384 step=11] DUNGEONMAP3 stage=20 pos=(5.0299997,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0384 step=11] strike 5 at (22.0,16.0) hp=200.0 size=(2.0,2.0)
+[frame=0405 step=12] DUNGEONMAP3 stage=20 pos=(22.03,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0405 step=12] strike 5 at (22.0,16.0) hp=100.0 size=(2.0,2.0)
+[frame=0426 step=13] DUNGEONMAP3 stage=20 pos=(22.03,14.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0426 step=13] strike 6 at (5.0,5.0) hp=200.0 size=(2.0,2.0)
+[frame=0447 step=14] DUNGEONMAP3 stage=20 pos=(5.0299997,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0447 step=14] strike 6 at (5.0,5.0) hp=100.0 size=(2.0,2.0)
+[frame=0468 step=15] DUNGEONMAP3 stage=20 pos=(5.0299997,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0468 step=15] strike 7 at (22.0,5.0) hp=200.0 size=(2.0,2.0)
+[frame=0489 step=16] DUNGEONMAP3 stage=20 pos=(22.03,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0489 step=16] strike 7 at (22.0,5.0) hp=100.0 size=(2.0,2.0)
+[frame=0510 step=17] DUNGEONMAP3 stage=20 pos=(22.03,3.8) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0510 step=17] strike 9 at (12.329761,9.778357) hp=800.0 size=(6.0,3.0)
+[frame=0531 step=18] DUNGEONMAP3 stage=20 pos=(14.35976,8.908357) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0531 step=18] Boss 700.0268
+[frame=0531 step=18] strike 9 at (12.345623,9.765011) hp=700.0268 size=(6.0,3.0)
+[frame=0552 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.825003
+[frame=0552 step=18] Boss 600.0972
+[frame=0552 step=18] strike 9 at (12.345623,9.765011) hp=600.0972 size=(6.0,3.0)
+[frame=0573 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.700005
+[frame=0573 step=18] Boss 500.16745
+[frame=0573 step=18] strike 9 at (12.345623,9.765011) hp=500.16745 size=(6.0,3.0)
+[frame=0594 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.575008
+[frame=0594 step=18] Boss 400.23734
+[frame=0594 step=18] strike 9 at (12.345623,9.765011) hp=400.23734 size=(6.0,3.0)
+[frame=0615 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.750008
+[frame=0615 step=18] Boss 300.3072
+[frame=0615 step=18] strike 9 at (12.345623,9.765011) hp=300.3072 size=(6.0,3.0)
+[frame=0636 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.625013
+[frame=0636 step=18] Boss 200.37708
+[frame=0636 step=18] strike 9 at (12.345623,9.765011) hp=200.37708 size=(6.0,3.0)
+[frame=0657 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.500015
+[frame=0657 step=18] Boss 100.44703
+[frame=0657 step=18] strike 9 at (12.345623,9.765011) hp=100.44703 size=(6.0,3.0)
+[frame=0678 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.37502
+[frame=0678 step=18] Boss 0.5170281
+[frame=0678 step=18] strike 9 at (12.345623,9.765011) hp=0.5170281 size=(6.0,3.0)
+[frame=0699 step=18] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=19.55002
+[frame=0699 step=18] Boss 0.0
+[frame=0830 step=19] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0841 step=20] Continue at step 20
+[frame=0850 step=20] DUNGEONMAP3 stage=20 pos=(14.375623,8.895011) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0850 step=20] TARGET 15.0 12.5
+[frame=0861 step=21] DUNGEONMAP3 stage=20 pos=(14.03,11.78) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0861 step=21] TARGET 14.5 13.5
+[frame=0872 step=22] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0883 step=23] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0894 step=24] Continue at step 24
+[frame=0903 step=24] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0914 step=25] DUNGEONMAP3 stage=20 pos=(13.53,11.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0947 step=26] ICEMAP3 stage=20 pos=(2.494737,15.610526) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0958 step=27] ICEMAP2 stage=20 pos=(16.4375,15.71875) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0969 step=28] ICEMAP1 stage=20 pos=(26.327065,17.958334) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0980 step=29] VILLAGE stage=20 pos=(34.31252,37.208336) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0980 step=29] TARGET 48.583313 38.5
+[frame=0991 step=30] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=0997 step=31] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1008 step=32] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1040 step=33] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1051 step=34] Continue at step 34
+[frame=1060 step=34] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1071 step=35] VILLAGE stage=20 pos=(47.61331,36.99) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1071 step=35] COMPLETE

@@ -1,5 +1,9 @@
 # Runtime art manifest
 
+## E1 dungeon
+
+Reuse assets/maps/Dungeon_Tileset.tsx local tiles 84 and 104 (16×16 closed and open), guardian_cache in dungeon_map3.tmx. Use assets/graphics/objects.atlas laurel_leaf/laurel_leaf (16×16, one frame) for the existing boss drop and Continue recovery. [In-game chest](namphong/e1/treasure.png).
+
 ## NamPhong
 
 ### N3I assets prepared for integration

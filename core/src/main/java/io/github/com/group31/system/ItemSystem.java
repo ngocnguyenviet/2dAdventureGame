@@ -104,6 +104,8 @@ public class ItemSystem extends IteratingSystem {
                 QuestManager.INSTANCE.onForestCupCollected(collector);
             } else if (type == Item.Type.SILVER_KEY) {
                 QuestManager.INSTANCE.onForestKeyCollected(collector);
+            } else if (type == Item.Type.LAUREL_LEAF) {
+                QuestManager.INSTANCE.onLaurelPickup(collector);
             } else if (type == Item.Type.GOLD_KEY) {
                 QuestManager.INSTANCE.checkGoldKeyPickup(collector);
             } else if (type == Item.Type.JUNGLE_MAP_KEY) {

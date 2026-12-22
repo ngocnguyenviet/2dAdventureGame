@@ -850,6 +850,8 @@ public class ControllerSystem extends IteratingSystem {
 
     private void handleChestInteraction(Entity player, Entity closestChest) {
         Chest chest = Chest.MAPPER.get(closestChest);
+        boolean guardianCache = "GUARDIAN_CACHE".equals(chest.getLootType());
+        if (guardianCache && !QuestManager.INSTANCE.claimGuardianCache(player)) return;
         chest.setOpen(true);
 
         Respawnable respawnable = closestChest.getComponent(Respawnable.class);
@@ -865,6 +867,7 @@ public class ControllerSystem extends IteratingSystem {
             audioService.playSound(SoundAsset.PICKUP);
         }
 
+        if (guardianCache) return;
         Tiled tiled = Tiled.MAPPER.get(closestChest);
         boolean isChest2 = tiled != null && tiled.getMapObjectRef() != null
             && "chest2".equalsIgnoreCase(tiled.getMapObjectRef().getName());
