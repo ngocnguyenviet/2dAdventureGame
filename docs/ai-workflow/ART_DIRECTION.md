@@ -12,6 +12,8 @@ Use existing heart icons and a compact dark backing for level and weapon text ov
 
 ## Campaign direction
 
+NamPhong integration uses the real village as the gameplay reference. The desert TSX was transferred byte-for-byte from b8900cb. Keep the existing sand palette, checkpoint and native portraits. Adapt the oasis, tent, hut and stable notification panel from that revision. Use the NPC art and matching portraits for the Monk, Elder and villager listed in the manifest. The Chief and Hunter keep the NamPhong artwork. The Elder's bed should identify the unclaimed vial. Keep notices legible on sand and snow, separate from the player, dialogue and HUD.
+
 Open on a sunlit desert settlement. Use warm sand, adobe details and palms around the water. Leave strips of green by the oasis, readable paths to the house and exits, and open space around characters. Retain the top-down camera, 16 px grid, shadows and existing silhouettes. Use the project's floor and desert tiles in Tiled. No new raster sheet is needed for this scene. Avoid covering walkable space with large props. Check the spawn, house and south trail at actual gameplay scale.
 
 Carry the same scale into a shaded forest, the snow village foreshadowed by the menu, and the dungeon. Use distinct shape and text cues for puzzle order and upgrades. Keep movement readable under effects. Anchor weapons at the hand through anticipation, strike or release and recovery, preserving front and back ordering as the player turns.

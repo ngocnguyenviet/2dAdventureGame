@@ -13,7 +13,7 @@ Campaign sources checked for D1, relative to assets/. Both existing RGBA images 
 | Asset | Geometry | Role |
 |---|---|---|
 | maps/TilesetFloor.png | 352×417, 22 columns, 572 static 16×16 cells, one spare bottom pixel | Existing TSX. Warm sand variants near the upper left, preserve transitions and shorelines. |
-| maps/TilesetDesert.png | 320×192, 20 columns, 240 static 16×16 cells | Transparent oasis landmarks and desert details. Use complete adjoining tile groups with a relative TSX reference. |
+| maps/TilesetDesert.png | 320×192, 20 columns, 240 static 16×16 cells | Transparent oasis landmarks and desert details. The associated TilesetDesert.tsx from b8900cb has 62 unique in-bounds tile IDs and resolves to the same PNG on NamPhong. Git blob 77afbe9. |
 | maps/village.tmx | 54×45 tiles, 16 px each | Keep map identifier, authored collision and portal positions while dressing the village. |
 | maps/tileset_bed.png | 224×192 RGBA, 14 columns, 168 static tiles | D1 revision. Visually checked against the identical original source. Reuse maps/tileset_bed.tsx and a whole bed group next to the vial in village_house.tmx. |
 

@@ -8,7 +8,7 @@
 | N1 · task_276aac7b94b3 | CHANGES_REQUIRED | Antigravity Neon High | Combined the ten Java files, retained M1 build, grouped seven chest previews and added regressions. Real village shard handling failed independent review. |
 | N1 revision 1 · task_83e9bb45c156 | APPROVED | Antigravity Neon High | ctx_d8b31413ee77. Corrected village.tmx, QuestManager, GameScreen and SaveAndQuestRegressionCheck. One Chief reward, early gate locked, legacy shard recognized. |
 | N1-R · task_117da2f0e98b | APPROVED | Codex | 17,017 assertions, 12 map loads, native stage 20, checkpoint, fresh game and both stage 10 routes through stage 13 passed. See REVIEW_LOG. |
-| N2 | PENDING | Antigravity, Codex D1-R | Port preserved D1 revision b8900cb after N1-R and review the adapted investigation here. |
+| N2 | IN_PROGRESS | Antigravity Neon High, Codex D1-R | N1 approved at 191d99d. Port D1 revision b8900cb as a saved investigation within stage 6, verify compatibility and the hut return and south forest route. |
 | N3, E1, W1 | PENDING | Antigravity, Codex review | Preserve existing forest and ice, conclude the dungeon, polish weapon interactions in separate gates. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
