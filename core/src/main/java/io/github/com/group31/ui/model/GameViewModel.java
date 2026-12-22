@@ -262,6 +262,13 @@ public class GameViewModel extends ViewModel {
         }
     }
 
+    public void closeMenu() {
+        if (this.menuOpen) {
+            this.menuOpen = false;
+            this.propertyChangeSupport.firePropertyChange(MENU_TOGGLED, true, false);
+        }
+    }
+
     public boolean isMenuOpen() {
         return menuOpen;
     }

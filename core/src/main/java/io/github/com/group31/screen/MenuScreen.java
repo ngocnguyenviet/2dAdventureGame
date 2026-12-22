@@ -37,6 +37,7 @@ public class MenuScreen extends ScreenAdapter {
 
     @Override
     public void show() {
+        this.keyboardController.reset();
         this.game.setInputProcessors(stage, keyboardController);
 
         this.stage.addActor(new MenuView(stage, skin, new MenuViewModel(game)));
@@ -45,7 +46,14 @@ public class MenuScreen extends ScreenAdapter {
 
     @Override
     public void hide() {
+        this.keyboardController.reset();
         this.stage.clear();
+    }
+
+    @Override
+    public void pause() {
+        super.pause();
+        this.keyboardController.reset();
     }
 
     @Override

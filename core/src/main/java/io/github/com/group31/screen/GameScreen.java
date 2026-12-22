@@ -111,13 +111,27 @@ public class GameScreen extends ScreenAdapter {
         this.engine.addSystem(new PhysicDebugRenderSystem(this.physicWorld, game.getCamera()));
         this.engine.addSystem(new ProjectileSystem());
         this.engine.addSystem(new ControllerSystem(game, audioService, viewModel,
-            physicWorld, game.getAssetService()));
+            physicWorld, game.getAssetService(), this.keyboardController));
+    }
+
+    private void resetInputAndModalState(boolean activateGameState) {
+        if (activateGameState) {
+            this.keyboardController.setActiveState(GameControllerState.class);
+        } else {
+            this.keyboardController.reset();
+        }
+        ControllerSystem controllerSystem = this.engine.getSystem(ControllerSystem.class);
+        if (controllerSystem != null) {
+            controllerSystem.resetState();
+        }
+        this.viewModel.closeMenu();
+        this.viewModel.hideDialogue();
     }
 
     @Override
     public void show() {
         this.game.setInputProcessors(stage, keyboardController);
-        keyboardController.setActiveState(GameControllerState.class);
+        resetInputAndModalState(true);
 
         gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService());
         this.stage.addActor(gameView);
@@ -314,8 +328,19 @@ public class GameScreen extends ScreenAdapter {
         }
 
         this.viewModel.clearPropertyChanges();
+        resetInputAndModalState(false);
         this.engine.removeAllEntities();
         this.stage.clear();
+    }
+
+    @Override
+    public void pause() {
+        super.pause();
+        this.keyboardController.reset();
+        ControllerSystem controllerSystem = this.engine.getSystem(ControllerSystem.class);
+        if (controllerSystem != null) {
+            controllerSystem.clearHeldInputs();
+        }
     }
 
     @Override
@@ -406,14 +431,9 @@ public class GameScreen extends ScreenAdapter {
 
         // Thực hiện chuyển map không đồng bộ bằng postRunnable để tránh lỗi đa luồng trong Ashley
         com.badlogic.gdx.Gdx.app.postRunnable(() -> {
-            // 1. Giải phóng tất cả Entity hiện tại (Box2D bodies của chúng sẽ tự động bị hủy)
+            // 1. Reset trạng thái bàn phím/modal/NPC/dash và giải phóng tất cả Entity hiện tại
+            resetInputAndModalState(true);
             engine.removeAllEntities();
-
-            // 2. Reset trạng thái bàn phím để tránh Player bị trượt hướng sau khi chuyển map.
-            //    Vì commandState[] trong KeyboardController vẫn ghi nhớ các phím đang giữ,
-            //    nếu không reset thì khi player thả phím, ControllerSystem sẽ nhận lệnh
-            //    "released" và dịch chuyển Player theo hướng ngược lại trong một frame.
-            keyboardController.setActiveState(GameControllerState.class);
 
             // 3. Tải và thiết lập map mới
             MapAsset targetMapAsset = MapAsset.valueOf(targetMapStr.toUpperCase());

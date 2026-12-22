@@ -235,6 +235,31 @@ tasks.named('check') {
   dependsOn tasks.named('verifyPackaging')
 }
 
+sourceSets {
+  regressionTest {
+    java.srcDirs = ['src/regressionTest/java']
+    compileClasspath += sourceSets.main.output + configurations.runtimeClasspath
+    runtimeClasspath += output + compileClasspath
+  }
+}
+
+tasks.register('verifyMovementAndDash', JavaExec) {
+  group = 'verification'
+  description = 'Runs dependency-free regression checks for M2 movement, aliases, modals, and collision-safe rolls.'
+  dependsOn tasks.named('regressionTestClasses')
+  classpath = sourceSets.regressionTest.runtimeClasspath
+  mainClass.set('io.github.com.group31.MovementAndDashRegressionCheck')
+  workingDir = temporaryDir
+}
+
+tasks.named('test') {
+  dependsOn tasks.named('verifyMovementAndDash')
+}
+
+tasks.named('check') {
+  dependsOn tasks.named('verifyMovementAndDash')
+}
+
 distributions {
   main {
     contents {

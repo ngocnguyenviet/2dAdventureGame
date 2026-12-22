@@ -56,9 +56,13 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
     @Override
     public void update(float deltaTime) {
         this.accumulator += deltaTime;
+        PhysicMoveSystem moveSystem = getEngine() != null ? getEngine().getSystem(PhysicMoveSystem.class) : null;
 
         while (this.accumulator >= this.interval) {
             this.accumulator -= this.interval;
+            if (moveSystem != null && moveSystem.checkProcessing()) {
+                moveSystem.stepPhysics(this.interval);
+            }
             super.update(interval);
             this.world.step(interval, 6, 2);
         }

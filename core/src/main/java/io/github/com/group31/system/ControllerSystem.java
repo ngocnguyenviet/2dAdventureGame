@@ -4,9 +4,9 @@ import com.badlogic.ashley.core.Engine;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.systems.IteratingSystem;
+import com.badlogic.ashley.utils.ImmutableArray;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.math.MathUtils;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.physics.box2d.BodyDef;
@@ -21,10 +21,10 @@ import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.combat.Weapon.ProjectileType;
 import io.github.com.group31.component.Animation2D;
-import io.github.com.group31.component.Animation2D.AnimationType;
 import io.github.com.group31.component.Attack;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
+import io.github.com.group31.component.Dead;
 import io.github.com.group31.component.Facing;
 import io.github.com.group31.component.Facing.FacingDirection;
 import io.github.com.group31.component.Graphic;
@@ -38,8 +38,11 @@ import io.github.com.group31.component.Player;
 import io.github.com.group31.component.Projectile;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.input.Command;
+import io.github.com.group31.input.KeyboardController;
 import io.github.com.group31.screen.MenuScreen;
 import io.github.com.group31.ui.model.GameViewModel;
+
+import java.util.List;
 
 public class ControllerSystem extends IteratingSystem {
     private static final float POTION_HEAL_AMOUNT = 4f;
@@ -57,22 +60,73 @@ public class ControllerSystem extends IteratingSystem {
     private final GameViewModel viewModel;
     private final World physicWorld;
     private final AssetService assetService;
+    private final KeyboardController keyboardController;
+    private final Vector2 tmpDir = new Vector2();
+    private ImmutableArray<Entity> npcEntities;
     private Entity activeNpcEntity = null;
-
-    // --- Dash state (per-player, gắn trên system vì chỉ có 1 player) ---
-    private float dashTimer    = 0f; // thời gian đang dash còn lại
-    private float dashCooldown = 0f; // thời gian hồi chiêu còn lại
-    private final Vector2 dashDir = new Vector2();
+    private boolean wasInModal = false;
 
     public ControllerSystem(GdxGame game, AudioService audioService,
                             GameViewModel viewModel, World physicWorld,
                             AssetService assetService) {
+        this(game, audioService, viewModel, physicWorld, assetService, null);
+    }
+
+    public ControllerSystem(GdxGame game, AudioService audioService,
+                            GameViewModel viewModel, World physicWorld,
+                            AssetService assetService, KeyboardController keyboardController) {
         super(Family.all(Controller.class).get());
-        this.game         = game;
-        this.audioService = audioService;
-        this.viewModel    = viewModel;
-        this.physicWorld  = physicWorld;
-        this.assetService = assetService;
+        this.game               = game;
+        this.audioService       = audioService;
+        this.viewModel          = viewModel;
+        this.physicWorld        = physicWorld;
+        this.assetService       = assetService;
+        this.keyboardController = keyboardController;
+    }
+
+    @Override
+    public void addedToEngine(Engine engine) {
+        super.addedToEngine(engine);
+        this.npcEntities = engine.getEntitiesFor(Family.all(Npc.class, Transform.class).get());
+    }
+
+    @Override
+    public void removedFromEngine(Engine engine) {
+        super.removedFromEngine(engine);
+        this.npcEntities = null;
+        this.activeNpcEntity = null;
+        this.wasInModal = false;
+    }
+
+    /**
+     * Clears held input, locomotion and any active dash (preserving dash cooldown)
+     * on focus loss or pause without resetting unrelated screen state.
+     */
+    public void clearHeldInputs() {
+        clearEntities(false);
+    }
+
+    /**
+     * Resets active NPC dialogue tracking, held inputs, locomotion and dash state
+     * across portals and screen transitions.
+     */
+    public void resetState() {
+        clearActiveNpc(false);
+        clearEntities(true);
+        this.wasInModal = false;
+    }
+
+    private void clearEntities(boolean resetDashCooldown) {
+        ImmutableArray<Entity> entities = getEntities();
+        if (entities == null) return;
+        for (int i = 0; i < entities.size(); i++) {
+            Entity entity = entities.get(i);
+            Controller controller = Controller.MAPPER.get(entity);
+            if (controller != null) {
+                controller.clearAll();
+            }
+            stopLocomotion(entity, resetDashCooldown);
+        }
     }
 
     /**
@@ -80,70 +134,158 @@ public class ControllerSystem extends IteratingSystem {
      */
     @Override
     protected void processEntity(Entity entity, float deltaTime) {
-        // --- Đếm timer Dash ---
-        if (dashTimer > 0f) {
-            dashTimer -= deltaTime;
-            if (dashTimer < 0f) dashTimer = 0f;
-        }
-        if (dashCooldown > 0f) {
-            dashCooldown -= deltaTime;
-            if (dashCooldown < 0f) dashCooldown = 0f;
-        }
+        validateActiveNpc();
 
         Controller controller = Controller.MAPPER.get(entity);
-        if (controller.getPressedCommands().isEmpty() && controller.getReleasedCommands().isEmpty()) {
+        if (Dead.MAPPER.has(entity)) {
+            controller.clearAll();
+            stopLocomotion(entity, false);
             return;
         }
 
+        boolean inModal = viewModel.isMenuOpen() || activeNpcEntity != null;
+        if (inModal != wasInModal) {
+            onModalBoundary(entity, controller);
+            wasInModal = inModal;
+        }
+
+        List<Command> pressed = controller.getPressedCommands();
+
         if (viewModel.isMenuOpen()) {
-            if (controller.getPressedCommands().contains(Command.TOGGLE_MENU) ||
-                controller.getPressedCommands().contains(Command.CANCEL)) {
-                viewModel.toggleMenu();
-            } else if (controller.getPressedCommands().contains(Command.LEFT)) {
-                viewModel.prevTab();
-            } else if (controller.getPressedCommands().contains(Command.RIGHT)) {
-                viewModel.nextTab();
+            controller.clearHeldCommands();
+            stopLocomotion(entity, false);
+            for (int i = 0; i < pressed.size(); i++) {
+                Command command = pressed.get(i);
+                if (command == Command.TOGGLE_MENU || command == Command.CANCEL) {
+                    viewModel.toggleMenu();
+                    onModalBoundary(entity, controller);
+                    wasInModal = false;
+                    break;
+                } else if (command == Command.LEFT) {
+                    viewModel.prevTab();
+                } else if (command == Command.RIGHT) {
+                    viewModel.nextTab();
+                }
             }
-            controller.getPressedCommands().clear();
-            controller.getReleasedCommands().clear();
+            controller.clearPressedCommands();
             return;
         }
 
         if (activeNpcEntity != null) {
-            if (controller.getPressedCommands().contains(Command.INTERACT)) {
-                interactWithNpc(entity);
+            controller.clearHeldCommands();
+            stopLocomotion(entity, false);
+            for (int i = 0; i < pressed.size(); i++) {
+                if (pressed.get(i) == Command.INTERACT) {
+                    interactWithNpc(entity);
+                    if (activeNpcEntity == null) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = false;
+                    }
+                    break;
+                }
             }
-            controller.getPressedCommands().clear();
-            controller.getReleasedCommands().clear();
+            controller.clearPressedCommands();
             return;
         }
 
-        for (Command command : controller.getPressedCommands()) {
+        updateMoveDirection(entity, controller);
+
+        for (int i = 0; i < pressed.size(); i++) {
+            Command command = pressed.get(i);
             switch (command) {
-                case UP    -> moveEntity(entity, 0f, 1f);
-                case DOWN  -> moveEntity(entity, 0f, -1f);
-                case LEFT  -> moveEntity(entity, -1f, 0f);
-                case RIGHT -> moveEntity(entity, 1f, 0f);
                 case SELECT        -> handleAttack(entity);
-                case CANCEL        -> game.setScreen(MenuScreen.class);
+                case CANCEL        -> {
+                    controller.clearHeldCommands();
+                    stopLocomotion(entity, false);
+                    game.setScreen(MenuScreen.class);
+                    controller.clearPressedCommands();
+                    return;
+                }
                 case USE_ITEM      -> usePotion(entity);
-                case INTERACT      -> interactWithNpc(entity);
+                case INTERACT      -> {
+                    interactWithNpc(entity);
+                    if (activeNpcEntity != null) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
+                }
                 case DASH          -> startDash(entity);
                 case SWITCH_WEAPON -> switchWeapon(entity);
-                case TOGGLE_MENU   -> viewModel.toggleMenu();
+                case TOGGLE_MENU   -> {
+                    viewModel.toggleMenu();
+                    if (viewModel.isMenuOpen()) {
+                        onModalBoundary(entity, controller);
+                        wasInModal = true;
+                        controller.clearPressedCommands();
+                        return;
+                    }
+                }
+                default -> {
+                }
             }
         }
-        controller.getPressedCommands().clear();
+        controller.clearPressedCommands();
+    }
 
-        for (Command command : controller.getReleasedCommands()) {
-            switch (command) {
-                case UP    -> moveEntity(entity, 0f, -1f);
-                case DOWN  -> moveEntity(entity, 0f, 1f);
-                case LEFT  -> moveEntity(entity, 1f, 0f);
-                case RIGHT -> moveEntity(entity, -1f, 0f);
+    private void onModalBoundary(Entity entity, Controller controller) {
+        if (keyboardController != null) {
+            keyboardController.clearDirectionalKeys();
+        }
+        controller.clearHeldCommands();
+        stopLocomotion(entity, false);
+    }
+
+    private static void updateMoveDirection(Entity entity, Controller controller) {
+        Move move = Move.MAPPER.get(entity);
+        if (move == null) return;
+
+        float dx = (controller.isHeld(Command.RIGHT) ? 1f : 0f) - (controller.isHeld(Command.LEFT) ? 1f : 0f);
+        float dy = (controller.isHeld(Command.UP) ? 1f : 0f) - (controller.isHeld(Command.DOWN) ? 1f : 0f);
+        move.getDirection().set(dx, dy);
+    }
+
+    private static void stopLocomotion(Entity entity, boolean resetDashCooldown) {
+        Move move = Move.MAPPER.get(entity);
+        if (move != null) {
+            move.getDirection().setZero();
+            if (resetDashCooldown) {
+                move.resetDash();
+            } else {
+                move.stopDash();
             }
         }
-        controller.getReleasedCommands().clear();
+        Physic physic = Physic.MAPPER.get(entity);
+        if (physic != null && physic.getBody() != null) {
+            physic.getBody().setLinearVelocity(0f, 0f);
+        }
+    }
+
+    private void validateActiveNpc() {
+        if (activeNpcEntity == null) return;
+        if (!Npc.MAPPER.has(activeNpcEntity)
+            || npcEntities == null
+            || !npcEntities.contains(activeNpcEntity, true)) {
+            clearActiveNpc(true);
+        }
+    }
+
+    private void clearActiveNpc(boolean hideDialogue) {
+        if (activeNpcEntity != null) {
+            Npc npc = Npc.MAPPER.get(activeNpcEntity);
+            if (npc != null) {
+                npc.resetDialogue();
+            }
+            Animation2D animation2D = Animation2D.MAPPER.get(activeNpcEntity);
+            if (animation2D != null) {
+                animation2D.setType(Animation2D.AnimationType.IDLE);
+            }
+            activeNpcEntity = null;
+        }
+        if (hideDialogue && viewModel != null) {
+            viewModel.hideDialogue();
+        }
     }
 
     // =========================================================================
@@ -172,6 +314,9 @@ public class ControllerSystem extends IteratingSystem {
     // =========================================================================
 
     private void handleAttack(Entity entity) {
+        Move move = Move.MAPPER.get(entity);
+        if (move != null && move.isDashing()) return;
+
         CombatState cs = CombatState.MAPPER.get(entity);
         Weapon weapon = (cs != null) ? cs.getCurrentWeapon() : null;
 
@@ -314,32 +459,24 @@ public class ControllerSystem extends IteratingSystem {
     // =========================================================================
 
     private void startDash(Entity entity) {
-        if (dashCooldown > 0f) return; // còn hồi chiêu
+        if (Dead.MAPPER.has(entity)) return;
 
         Move move = Move.MAPPER.get(entity);
-        if (move == null) return;
+        if (move == null || !move.canDash()) return;
+
+        Attack attack = Attack.MAPPER.get(entity);
+        if (attack != null && attack.isAttacking()) return;
 
         // Hướng dash = hướng đang chạy hoặc hướng nhìn nếu đứng yên
         if (!move.getDirection().isZero()) {
-            dashDir.set(move.getDirection()).nor();
+            tmpDir.set(move.getDirection());
         } else {
-            FacingDirection f = Facing.MAPPER.get(entity).getDirection();
-            dashDir.set(directionVector(f));
+            Facing facing = Facing.MAPPER.get(entity);
+            FacingDirection f = (facing != null) ? facing.getDirection() : FacingDirection.DOWN;
+            setDirectionVector(f, tmpDir);
         }
 
-        dashTimer    = DASH_DURATION;
-        dashCooldown = DASH_COOLDOWN;
-
-        // Chuyển animation sang ROLL
-        Animation2D anim = Animation2D.MAPPER.get(entity);
-        if (anim != null) anim.setType(AnimationType.ROLL);
-
-        // Áp lực vận tốc trực tiếp lên Body
-        Physic physic = Physic.MAPPER.get(entity);
-        if (physic != null) {
-            Body body = physic.getBody();
-            body.setLinearVelocity(dashDir.x * DASH_SPEED, dashDir.y * DASH_SPEED);
-        }
+        move.startDash(tmpDir.x, tmpDir.y, DASH_SPEED, DASH_DURATION, DASH_COOLDOWN);
     }
 
     // =========================================================================
@@ -375,14 +512,6 @@ public class ControllerSystem extends IteratingSystem {
             inventory.getItemCount(Item.Type.SOOTHING_HERB),
             inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
         );
-    }
-
-    private void moveEntity(Entity entity, float dx, float dy) {
-        Move move = Move.MAPPER.get(entity);
-        if (move != null) {
-            move.getDirection().x += dx;
-            move.getDirection().y += dy;
-        }
     }
 
     // =========================================================================
@@ -553,12 +682,16 @@ public class ControllerSystem extends IteratingSystem {
     // =========================================================================
 
     /** Chuyển FacingDirection thành Vector2 đơn vị. */
-    private static Vector2 directionVector(FacingDirection dir) {
+    private static Vector2 setDirectionVector(FacingDirection dir, Vector2 out) {
         return switch (dir) {
-            case UP    -> new Vector2(0f,  1f);
-            case DOWN  -> new Vector2(0f, -1f);
-            case LEFT  -> new Vector2(-1f, 0f);
-            case RIGHT -> new Vector2(1f,  0f);
+            case UP    -> out.set(0f,  1f);
+            case DOWN  -> out.set(0f, -1f);
+            case LEFT  -> out.set(-1f, 0f);
+            case RIGHT -> out.set(1f,  0f);
         };
+    }
+
+    private static Vector2 directionVector(FacingDirection dir) {
+        return setDirectionVector(dir, new Vector2());
     }
 }
