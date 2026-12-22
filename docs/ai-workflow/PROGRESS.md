@@ -6,7 +6,7 @@ Run `run_5ca8049ebf10` · branch `improve-libgdx-game` · starting revision `987
 |---|---|---|---|
 | A0 · task_079b929f2dcd | APPROVED | Codex, Astra listed as default, effort unverified | Audit, plan, art direction, manifest, progress, review log, baseline screenshots and trace, assets/ui/snow-village.png. Baseline fails in-place, isolated JDK 21 export builds and launches. See review. |
 | M1 · task_cbbbedeed3cb | APPROVED | Antigravity · Helium High, Codex R1 | Revision 1 task_5e6cfa46d527 approved at 3d4ebfb. Root and desktop Gradle scripts, daemon pin removal and wrapper mode. Both builds, positive and negative archive tests and 12-map launch passed. Unit tests NO-SOURCE. See REVIEW_LOG. |
-| M2 | PENDING | Antigravity · Neon High | Movement and dash after R1. |
+| M2 · task_bbc561d95daa | APPROVED | Antigravity · Neon High, Codex R2 | Revision 1 task_8662052f249c approved at 84c4024. Input, fixed-step movement, FSM, screen lifecycle and regression test. Build, 532 assertions, 70 timing cases, modal keys, portal crossing and 12-map launch passed. See REVIEW_LOG. |
 | M3 | PENDING | Antigravity · Neon High | Save and quests after R2. |
 | M4 | PENDING | Antigravity · Neon High | Combat after R3. |
 | M5 | PENDING | Antigravity · Helium High | UI, resources and menu integration after R4. |

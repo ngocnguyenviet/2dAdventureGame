@@ -1,0 +1,27 @@
+QA t=42 tab=0 menu=false move=(0.0,0.0) XY=(1.4166645,8.958312) dash=true anim=ROLL index=0
+QA t=47 tab=0 menu=false move=(0.0,0.0) XY=(2.2499979,8.958312) dash=true anim=ROLL index=1
+QA t=50 tab=0 menu=false move=(0.0,0.0) XY=(2.749998,8.958312) dash=true anim=ROLL index=2
+QA t=56 tab=0 menu=false move=(0.0,0.0) XY=(3.5824153,8.958312) dash=false anim=IDLE index=0
+QA t=61 tab=0 menu=false move=(0.0,0.0) XY=(3.579951,8.958312) dash=false anim=IDLE index=1
+QA t=78 tab=0 menu=true move=(0.0,0.0) XY=(3.5787768,8.958312) dash=false anim=IDLE index=0
+QA t=79 tab=1 menu=true move=(0.0,0.0) XY=(3.5787714,8.958312) dash=false anim=IDLE index=0
+QA t=97 tab=2 menu=false move=(0.0,0.0) XY=(3.4120889,8.958312) dash=false anim=IDLE index=0
+QA t=102 tab=2 menu=false move=(0.0,0.0) XY=(3.4120889,8.958312) dash=false anim=IDLE index=1
+QA t=104 tab=2 menu=false move=(1.0,0.0) XY=(3.4120889,8.958312) dash=false anim=IDLE index=1
+QA t=106 tab=2 menu=false move=(1.0,0.0) XY=(3.5787544,8.958312) dash=false anim=WALK index=0
+QA t=109 tab=2 menu=false move=(1.0,0.0) XY=(3.5787523,8.958312) dash=false anim=WALK index=1
+QA t=110 tab=2 menu=false move=(0.0,0.0) XY=(3.5787518,8.958312) dash=false anim=WALK index=1
+QA t=120 tab=2 menu=false move=(0.0,0.0) XY=(3.5787501,8.958312) dash=false anim=ATTACK index=0
+QA t=130 tab=2 menu=false move=(0.0,0.0) XY=(3.5787501,8.958312) dash=false anim=IDLE index=0
+Portal t=25 ICEMAP1 dir=(0.0,0.0) pos=(25.5,0.28)
+Portal t=26 ICEMAP1 dir=(1.0,0.0) pos=(25.5,0.28)
+Portal t=27 ICEMAP1 dir=(1.0,0.0) pos=(25.666666,0.28)
+Portal t=28 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=29 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=30 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=31 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=32 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=33 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=60 VILLAGE dir=(0.0,0.0) pos=(34.31252,37.208336)
+Portal t=63 VILLAGE dir=(-1.0,0.0) pos=(33.979183,37.208336)
+Portal t=67 VILLAGE dir=(0.0,0.0) pos=(33.812515,37.208336)
