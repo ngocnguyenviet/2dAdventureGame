@@ -16,6 +16,7 @@ import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.component.Chest;
 import io.github.com.group31.component.Graphic;
 import io.github.com.group31.component.Respawnable;
+import io.github.com.group31.quest.QuestManager;
 import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.tiled.TiledAshleyConfigurator;
 
@@ -66,6 +67,7 @@ public class RespawnSystem extends EntitySystem {
         // Clean up state
         for (String id : toRemove) {
             RespawnState.getInstance().clearRespawn(id);
+            QuestManager.INSTANCE.onEntityRespawned(id);
         }
     }
 

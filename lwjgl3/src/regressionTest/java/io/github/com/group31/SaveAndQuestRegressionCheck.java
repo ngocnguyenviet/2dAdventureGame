@@ -78,6 +78,9 @@ public final class SaveAndQuestRegressionCheck {
             testMenuAndRetryTransientFailureRecovery(tempRoot.resolve("menu_retry"));
             testWeaponMatchingAndQuestContinuity();
             testRealVillageMapAndMagicShardFlow();
+            testN2MapsPortraitsAndFontCharset();
+            testN2DesertInvestigationPersistenceAndLegacy(tempRoot.resolve("n2_investigation"));
+            testN2EarlySlimesAndTimedRespawns();
             testPortalGatesAndBackwardTravel();
             testViewModelResetAndQuestHudSync();
         } finally {
@@ -1267,6 +1270,584 @@ public final class SaveAndQuestRegressionCheck {
         }
     }
 
+    private static void testN2MapsPortraitsAndFontCharset() throws Exception {
+        // 1. Verify village.tmx tileset ranges, layers, retained NamPhong objects, and Monk/Villager
+        Document villageDoc = parseResourceXml("maps/village.tmx");
+        NodeList vTilesets = villageDoc.getElementsByTagName("tileset");
+        int objectsFirstGid = -1;
+        int towersFirstGid = -1;
+        int desertFirstGid = -1;
+        int prevEnd = 0;
+        for (int i = 0; i < vTilesets.getLength(); i++) {
+            Element ts = (Element) vTilesets.item(i);
+            int firstGid = Integer.parseInt(ts.getAttribute("firstgid"));
+            String src = ts.getAttribute("source");
+            check(firstGid > prevEnd, "Non-overlapping tileset firstgid in village.tmx for " + src);
+            int span = tsxSpan("maps/" + src);
+            prevEnd = firstGid + span - 1;
+            if ("objects.tsx".equals(src)) objectsFirstGid = firstGid;
+            if ("TilesetTowers.tsx".equals(src)) towersFirstGid = firstGid;
+            if ("TilesetDesert.tsx".equals(src)) desertFirstGid = firstGid;
+        }
+        check(objectsFirstGid == 2454, "village.tmx keeps objects.tsx at 2454");
+        check(towersFirstGid == 2685, "village.tmx keeps TilesetTowers.tsx at 2685");
+        check(desertFirstGid >= 2829, "village.tmx places TilesetDesert.tsx at >= 2829 (got " + desertFirstGid + ")");
+
+        boolean hasFore2NoCollision = false;
+        NodeList vLayers = villageDoc.getElementsByTagName("layer");
+        for (int i = 0; i < vLayers.getLength(); i++) {
+            Element layer = (Element) vLayers.item(i);
+            if ("fore2".equals(layer.getAttribute("name"))) {
+                NodeList props = layer.getElementsByTagName("property");
+                for (int j = 0; j < props.getLength(); j++) {
+                    Element p = (Element) props.item(j);
+                    if ("collision".equals(p.getAttribute("name")) && "false".equals(p.getAttribute("value"))) {
+                        hasFore2NoCollision = true;
+                    }
+                }
+            }
+        }
+        check(hasFore2NoCollision, "village.tmx has non-colliding fore2 hut roof layer");
+
+        int vNextLayerId = Integer.parseInt(villageDoc.getDocumentElement().getAttribute("nextlayerid"));
+        java.util.HashSet<Integer> vLayerIds = new java.util.HashSet<>();
+        for (int i = 0; i < vLayers.getLength(); i++) {
+            int lid = Integer.parseInt(((Element) vLayers.item(i)).getAttribute("id"));
+            check(vLayerIds.add(lid), "Unique layer id in village.tmx: " + lid);
+            check(lid < vNextLayerId, "Layer id < nextlayerid in village.tmx: " + lid);
+        }
+        NodeList vObjGroups = villageDoc.getElementsByTagName("objectgroup");
+        for (int i = 0; i < vObjGroups.getLength(); i++) {
+            int lid = Integer.parseInt(((Element) vObjGroups.item(i)).getAttribute("id"));
+            check(vLayerIds.add(lid), "Unique objectgroup layer id in village.tmx: " + lid);
+            check(lid < vNextLayerId, "Objectgroup layer id < nextlayerid in village.tmx: " + lid);
+        }
+
+        int vNextObjId = Integer.parseInt(villageDoc.getDocumentElement().getAttribute("nextobjectid"));
+        java.util.HashSet<Integer> vIds = new java.util.HashSet<>();
+        boolean hasMonk = false;
+        boolean hasVillager = false;
+        int timedHerbs = 0;
+        int timedSlimes = 0;
+        int staticRustySwords = 0;
+        boolean hasCheckpoint116 = false;
+        NodeList vObjs = villageDoc.getElementsByTagName("object");
+        for (int i = 0; i < vObjs.getLength(); i++) {
+            Element obj = (Element) vObjs.item(i);
+            int id = Integer.parseInt(obj.getAttribute("id"));
+            check(vIds.add(id), "Unique object id in village.tmx: " + id);
+            check(id < vNextObjId, "Object id < nextobjectid in village.tmx: " + id);
+            check(id != 115 && id != 110, "Redundant shard 115 and static weapon 110 absent from village.tmx");
+            if (id == 116 && "checkpoint_trigger".equals(obj.getAttribute("name"))) {
+                hasCheckpoint116 = true;
+            }
+            if (obj.hasAttribute("gid")) {
+                int localId = Integer.parseInt(obj.getAttribute("gid")) - objectsFirstGid;
+                String faceset = readProperty(obj, "faceset");
+                String npcName = readProperty(obj, "npcName");
+                String respawn = readProperty(obj, "respawnTime");
+                if (localId == 13 && "Monk".equals(npcName) && "ui/npc_faceset/monk.png".equals(faceset)) {
+                    hasMonk = true;
+                }
+                if (localId == 11 && ("villager".equalsIgnoreCase(npcName) || "MinhBeo".equalsIgnoreCase(npcName))
+                    && "ui/npc_faceset/villager.png".equals(faceset)) {
+                    hasVillager = true;
+                }
+                if (localId == 32 && "120".equals(respawn)) timedHerbs++;
+                if (localId == 9 && "60".equals(respawn)) timedSlimes++;
+                if (localId == 34) staticRustySwords++;
+            }
+        }
+        check(hasMonk, "village.tmx places Monk with local tile 13 and ui/npc_faceset/monk.png");
+        check(hasVillager, "village.tmx places Villager with local tile 11 and ui/npc_faceset/villager.png");
+        check(timedHerbs == 5, "village.tmx preserves all 5 timed herbs (respawnTime=120)");
+        check(timedSlimes == 4, "village.tmx preserves all 4 timed slimes (respawnTime=60)");
+        check(staticRustySwords == 0, "village.tmx has no static WEAPON_RUSTY_SWORD placement");
+        check(hasCheckpoint116, "village.tmx preserves checkpoint_trigger id=116");
+
+        // 2. Verify village_house.tmx non-overlapping tilesets, bed decor, return coords, and Elder portrait
+        Document houseDoc = parseResourceXml("maps/village_house.tmx");
+        NodeList hTilesets = houseDoc.getElementsByTagName("tileset");
+        int hObjectsFirstGid = -1;
+        int hBedFirstGid = -1;
+        int hPrevEnd = 0;
+        for (int i = 0; i < hTilesets.getLength(); i++) {
+            Element ts = (Element) hTilesets.item(i);
+            int firstGid = Integer.parseInt(ts.getAttribute("firstgid"));
+            String src = ts.getAttribute("source");
+            check(firstGid > hPrevEnd, "Non-overlapping tileset firstgid in village_house.tmx for " + src);
+            int span = tsxSpan("maps/" + src);
+            hPrevEnd = firstGid + span - 1;
+            if ("objects.tsx".equals(src)) hObjectsFirstGid = firstGid;
+            if ("tileset_bed.tsx".equals(src)) hBedFirstGid = firstGid;
+        }
+        check(hObjectsFirstGid == 2454, "village_house.tmx keeps objects.tsx at 2454");
+        check(hBedFirstGid >= 2685, "village_house.tmx includes tileset_bed.tsx without overlap");
+
+        boolean hasDecorNoCollision = false;
+        NodeList hLayers = houseDoc.getElementsByTagName("layer");
+        for (int i = 0; i < hLayers.getLength(); i++) {
+            Element layer = (Element) hLayers.item(i);
+            if ("decor".equals(layer.getAttribute("name"))
+                && "false".equals(readProperty(layer, "collision"))) {
+                hasDecorNoCollision = true;
+            }
+        }
+        check(hasDecorNoCollision, "village_house.tmx has non-colliding red-bed decor layer");
+
+        int hNextLayerId = Integer.parseInt(houseDoc.getDocumentElement().getAttribute("nextlayerid"));
+        java.util.HashSet<Integer> hLayerIds = new java.util.HashSet<>();
+        for (int i = 0; i < hLayers.getLength(); i++) {
+            int lid = Integer.parseInt(((Element) hLayers.item(i)).getAttribute("id"));
+            check(hLayerIds.add(lid), "Unique layer id in village_house.tmx: " + lid);
+            check(lid < hNextLayerId, "Layer id < nextlayerid in village_house.tmx: " + lid);
+        }
+        NodeList hObjGroups = houseDoc.getElementsByTagName("objectgroup");
+        for (int i = 0; i < hObjGroups.getLength(); i++) {
+            int lid = Integer.parseInt(((Element) hObjGroups.item(i)).getAttribute("id"));
+            check(hLayerIds.add(lid), "Unique objectgroup layer id in village_house.tmx: " + lid);
+            check(lid < hNextLayerId, "Objectgroup layer id < nextlayerid in village_house.tmx: " + lid);
+        }
+
+        boolean houseReturnLandingOk = false;
+        boolean hasElderPortrait = false;
+        NodeList hObjs = houseDoc.getElementsByTagName("object");
+        for (int i = 0; i < hObjs.getLength(); i++) {
+            Element obj = (Element) hObjs.item(i);
+            if ("portal_trigger".equals(obj.getAttribute("name"))) {
+                if ("VILLAGE".equals(readProperty(obj, "targetMap"))
+                    && "520".equals(readProperty(obj, "targetX"))
+                    && "224".equals(readProperty(obj, "targetY"))) {
+                    houseReturnLandingOk = true;
+                }
+            }
+            if (obj.hasAttribute("gid")) {
+                int localId = Integer.parseInt(obj.getAttribute("gid")) - hObjectsFirstGid;
+                if (localId == 10 && "Old Man".equals(readProperty(obj, "npcName"))
+                    && "ui/npc_faceset/old_man.png".equals(readProperty(obj, "faceset"))) {
+                    hasElderPortrait = true;
+                }
+            }
+        }
+        check(houseReturnLandingOk, "village_house.tmx exits cleanly to clear landing (520, 224)");
+        check(hasElderPortrait, "village_house.tmx Elder uses local tile 10 and ui/npc_faceset/old_man.png");
+
+        // 3. Verify native 38px portrait files exist on classpath
+        for (String portrait : new String[]{
+            "ui/npc_faceset/monk.png",
+            "ui/npc_faceset/villager.png",
+            "ui/npc_faceset/old_man.png",
+            "ui/npc_faceset/truong_lang.png",
+            "ui/npc_faceset/tho_san.png"
+        }) {
+            try (InputStream is = SaveAndQuestRegressionCheck.class.getClassLoader().getResourceAsStream(portrait)) {
+                check(is != null, "Portrait asset present on classpath: " + portrait);
+            }
+        }
+
+        // 4. Verify ASCII weapon names and speaker names fit skin.json charset
+        for (Weapon w : Weapon.values()) {
+            checkSupportedFontText(w.displayName, "Weapon." + w.name());
+        }
+        for (String npcName : new String[]{"truong_lang", "tho_san", "Monk", "Old Man", "villager", "MinhBeo", "Forest_Spirit"}) {
+            checkSupportedFontText(ControllerSystem.displaySpeakerName(npcName), "Speaker " + npcName);
+        }
+    }
+
+    private static void testN2DesertInvestigationPersistenceAndLegacy(Path dir) throws IOException {
+        Files.createDirectories(dir);
+        Path savePath = dir.resolve("save.json");
+        SaveService service = new SaveService(savePath);
+
+        // 1. Legacy saves WITHOUT villageInvestigationStage field
+        String legacyStage5Json = "{\"mapName\":\"VILLAGE\",\"playerX\":46,\"playerY\":6,\"playerHp\":20,\"playerMaxHp\":20,\"questStage\":5,\"slimesDefeated\":4,\"unlockedWeapons\":[\"FIST\"],\"currentWeaponIndex\":0}";
+        SaveService.LoadResult leg5 = SaveService.parseAndValidate(legacyStage5Json);
+        check(leg5.isSuccess() && leg5.getData().questStage == 5 && leg5.getData().villageInvestigationStage == 0,
+            "Legacy Stage 5 save without investigation field defaults investigation to 0");
+
+        String legacyStage6Json = "{\"mapName\":\"VILLAGE\",\"playerX\":20,\"playerY\":5,\"playerHp\":20,\"playerMaxHp\":20,\"questStage\":6,\"slimesDefeated\":4,\"playerJungleMapKeys\":1,\"unlockedWeapons\":[\"FIST\",\"RUSTY_SWORD\"],\"currentWeaponIndex\":1}";
+        SaveService.LoadResult leg6 = SaveService.parseAndValidate(legacyStage6Json);
+        check(leg6.isSuccess() && leg6.getData().questStage == 6
+            && leg6.getData().villageInvestigationStage == QuestManager.INVESTIGATION_COMPLETE,
+            "Legacy Stage 6 save without investigation field defaults to INVESTIGATION_COMPLETE (unhindered)");
+
+        String legacyStage20Json = "{\"mapName\":\"ICEMAP3\",\"playerX\":10,\"playerY\":10,\"playerHp\":20,\"playerMaxHp\":24,\"questStage\":20,\"frostOreCount\":5,\"hasSacredSpringWater\":true,\"hasFrozenHeart\":true,\"unlockedWeapons\":[\"FIST\",\"RUSTY_SWORD\",\"SWORD\"],\"currentWeaponIndex\":2}";
+        SaveService.LoadResult leg20 = SaveService.parseAndValidate(legacyStage20Json);
+        check(leg20.isSuccess() && leg20.getData().questStage == 20
+            && leg20.getData().villageInvestigationStage == QuestManager.INVESTIGATION_COMPLETE,
+            "Legacy Stage 20 save without investigation field continues unhindered");
+
+        // 2. Explicit villageInvestigationStage validation, clamping, and round-trip
+        String newStage6Zero = "{\"mapName\":\"VILLAGE\",\"playerX\":34,\"playerY\":31,\"playerHp\":20,\"playerMaxHp\":20,\"questStage\":6,\"villageInvestigationStage\":0,\"playerJungleMapKeys\":1,\"unlockedWeapons\":[\"FIST\",\"RUSTY_SWORD\"],\"currentWeaponIndex\":1}";
+        SaveService.LoadResult new6Zero = SaveService.parseAndValidate(newStage6Zero);
+        check(new6Zero.isSuccess() && new6Zero.getData().villageInvestigationStage == 0,
+            "New Stage 6 save with explicit villageInvestigationStage=0 preserves 0");
+
+        SaveService.LoadResult stage3Clamped = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerHp\":20,\"questStage\":3,\"villageInvestigationStage\":4}");
+        check(stage3Clamped.isSuccess() && stage3Clamped.getData().villageInvestigationStage == 0,
+            "Investigation sub-stage forced to 0 for questStage < 6");
+
+        SaveService.LoadResult stage10Clamped = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerHp\":20,\"questStage\":10,\"villageInvestigationStage\":1}");
+        check(stage10Clamped.isSuccess() && stage10Clamped.getData().villageInvestigationStage == QuestManager.INVESTIGATION_COMPLETE,
+            "Investigation sub-stage forced to COMPLETE for questStage >= 7");
+
+        SaveService.LoadResult badInvType1 = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerHp\":20,\"questStage\":6,\"villageInvestigationStage\":\"done\"}");
+        SaveService.LoadResult badInvType2 = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerHp\":20,\"questStage\":6,\"villageInvestigationStage\":2.5}");
+        SaveService.LoadResult badInvType3 = SaveService.parseAndValidate(
+            "{\"mapName\":\"VILLAGE\",\"playerHp\":20,\"questStage\":6,\"villageInvestigationStage\":true}");
+        check(badInvType1.getStatus() == SaveService.LoadStatus.MALFORMED
+            && badInvType2.getStatus() == SaveService.LoadStatus.MALFORMED
+            && badInvType3.getStatus() == SaveService.LoadStatus.MALFORMED,
+            "Malformed villageInvestigationStage types rejected cleanly");
+
+        SaveData invSave = validSave(MapAsset.VILLAGE_HOUSE, 6f, 5f, 18f, 20f);
+        invSave.questStage = 6;
+        invSave.slimesDefeated = 4;
+        invSave.villageInvestigationStage = QuestManager.INVESTIGATION_COLLECT_SAMPLE;
+        invSave.playerJungleMapKeys = 1;
+        invSave.unlockedWeapons = List.of("FIST", "RUSTY_SWORD");
+        invSave.currentWeaponIndex = 1;
+        check(service.save(invSave), "Stage 6 investigation snapshot saves atomically");
+        SaveData invLoaded = service.load();
+        check(invLoaded != null && invLoaded.questStage == 6
+            && invLoaded.villageInvestigationStage == QuestManager.INVESTIGATION_COLLECT_SAMPLE,
+            "Stage 6 investigation sub-stage round-trips through atomic SaveService");
+
+        // 3. Full stage-6 investigation flow, distinct ELDER_SAMPLE vs POTION_HEALTH, no early coins,
+        //    reload recovery, repeated talks, and south gate enforcement
+        World world = new World(Vector2.Zero, true);
+        try {
+            Engine engine = new Engine();
+            StubGame game = new StubGame(service);
+            GameViewModel vm = new GameViewModel(game);
+            TiledAshleyConfigurator configurator = new TiledAshleyConfigurator(engine, world, null);
+            KeyboardController kc = new KeyboardController(GameControllerState.class, engine, null);
+            ControllerSystem controllerSystem = new ControllerSystem(game, game.getAudioService(), vm, world, null, kc);
+            ItemSystem itemSystem = new ItemSystem(game.getAudioService(), vm);
+            engine.addSystem(itemSystem);
+            engine.addSystem(controllerSystem);
+
+            QuestManager qm = QuestManager.INSTANCE;
+            qm.setConfigurator(configurator);
+            qm.setViewModel(vm);
+            qm.reset();
+
+            Entity player = createTestPlayer(engine, 34f, 35f);
+            CombatState cs = CombatState.MAPPER.get(player);
+            Inventory inv = Inventory.MAPPER.get(player);
+            Life life = Life.MAPPER.get(player);
+            qm.setPlayer(player);
+            qm.onEnterMap("VILLAGE", player);
+
+            Entity chief = addNpc(engine, "truong_lang", 34.5f, 31.8f);
+            Entity hunter = addNpc(engine, "tho_san", 46.5f, 5.9f);
+            Entity monk = addNpc(engine, "Monk", 47.5f, 37.5f);
+            Entity villager = addNpc(engine, "villager", 40.7f, 37.7f);
+            Entity elder = addNpc(engine, "Old Man", 4f, 6f);
+
+            // Stage 0 -> 1 -> 2 -> 3 -> 4 -> 5
+            qm.onTalkToNpc(chief, player);
+            check(qm.getStage() == 1, "Chief advances Stage 0 -> 1");
+            checkSupportedDialogue(chief, "Chief stage 0");
+            qm.onTalkToNpc(villager, player);
+            checkSupportedDialogue(villager, "Villager pre-cure");
+            inv.addItem(Item.Type.SOOTHING_HERB, 5);
+            qm.onTalkToNpc(chief, player);
+            check(qm.getStage() == 2 && inv.getItemCount(Item.Type.SOOTHING_HERB) == 0, "Chief consumes 5 herbs Stage 1 -> 2");
+            checkSupportedDialogue(chief, "Chief stage 1 turn-in");
+
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 3, "Hunter starts slime hunt Stage 2 -> 3");
+            String hunterHuntText = String.join(" ", Npc.MAPPER.get(hunter).getDialogue());
+            check(hunterHuntText.contains("southwest clearing") && !hunterHuntText.contains("slimes in the forest"),
+                "Hunter directs player to southwest clearing, not forest");
+            checkSupportedDialogue(hunter, "Hunter stage 2");
+            for (int i = 0; i < 4; i++) qm.onSlimeDefeated();
+            check(qm.getStage() == 4, "4 slimes advance Stage 3 -> 4");
+
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 5 && inv.getItemCount(Item.Type.POTION_HEALTH) == 2,
+                "Hunter gives 2 healing potions and advances Stage 4 -> 5");
+            checkSupportedDialogue(hunter, "Hunter stage 4");
+            check(inv.getItemCount(Item.Type.COIN) == 0, "No coins granted before forest coin trial");
+
+            // Collect Jungle Pass BEFORE Rusty Sword -> still Stage 5, south gate blocked!
+            Entity passEntity = findItemOfType(engine, Item.Type.JUNGLE_MAP_KEY);
+            check(passEntity != null, "Jungle Pass spawned beside Hunter");
+            Item.MAPPER.get(passEntity).setCollectedBy(player);
+            engine.update(1f / 60f);
+            check(inv.getItemCount(Item.Type.JUNGLE_MAP_KEY) == 1, "Jungle Pass collected");
+            String stage5Gate = qm.checkVillageExitGate(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, player);
+            check(stage5Gate != null, "South gate blocked at Stage 5 without Rusty Sword");
+            checkSupportedFontText(stage5Gate, "Stage 5 south gate");
+
+            // Pick up Rusty Sword -> Stage 6 with villageInvestigationStage == 0
+            cs.unlockWeapon(Weapon.RUSTY_SWORD);
+            qm.checkWeaponPickup(player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_NOT_STARTED,
+                "Rusty Sword pickup enters Stage 6 with investigation sub-stage 0");
+            checkSupportedFontText(qm.getQuestTitle(), "Stage 6.0 title");
+            checkSupportedFontText(qm.getQuestObjective(), "Stage 6.0 objective");
+            String gateSub0 = qm.checkVillageExitGate(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, player);
+            check(gateSub0 != null, "South gate blocked at Stage 6 sub-stage 0");
+            checkSupportedFontText(gateSub0, "Stage 6.0 south gate");
+
+            // Monk sends hero to Elder's hut (0 -> 1); repeated talk stays 1
+            qm.onTalkToNpc(monk, player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_VISIT_HUT,
+                "Monk advances investigation 0 -> 1");
+            checkSupportedDialogue(monk, "Monk 0->1");
+            qm.onTalkToNpc(monk, player);
+            check(qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_VISIT_HUT,
+                "Repeated Monk talk stays at sub-stage 1");
+
+            // Entering VILLAGE_HOUSE advances 1 -> 2 without spawning sample yet
+            qm.onEnterMap("VILLAGE_HOUSE", player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_TALK_ELDER,
+                "Entering VILLAGE_HOUSE advances investigation 1 -> 2");
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 0,
+                "Bedside sample does not spawn before Elder speaks");
+
+            // Elder points to bedside vial (2 -> 3) and spawns 1 ELDER_SAMPLE
+            qm.onTalkToNpc(elder, player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_COLLECT_SAMPLE,
+                "Elder advances investigation 2 -> 3");
+            checkSupportedDialogue(elder, "Elder 2->3");
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 1,
+                "Elder spawns physical ELDER_SAMPLE beside bed");
+
+            // Healing potion use & ordinary POTION_HEALTH pickup MUST NOT advance or consume sample
+            life.setLife(12f);
+            tapKey(kc, engine, Input.Keys.H);
+            check(inv.getItemCount(Item.Type.POTION_HEALTH) == 1 && life.getLife() > 12f,
+                "Using H heals with ordinary POTION_HEALTH");
+            check(qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_COLLECT_SAMPLE,
+                "Using a healing potion never advances or completes sample pickup");
+
+            Entity normalPotion = engine.createEntity();
+            normalPotion.add(new Item(Item.Type.POTION_HEALTH, 1f, SoundAsset.PICKUP));
+            engine.addEntity(normalPotion);
+            Item.MAPPER.get(normalPotion).setCollectedBy(player);
+            engine.update(1f / 60f);
+            check(inv.getItemCount(Item.Type.POTION_HEALTH) == 2,
+                "Ordinary POTION_HEALTH pickup adds to healing inventory");
+            check(qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_COLLECT_SAMPLE,
+                "Picking up ordinary POTION_HEALTH never completes bedside sample");
+
+            // Reload before pickup recovers sample once with no duplication
+            removeAllPickups(engine);
+            qm.restoreState(6, 4, 0, false, false, false, QuestManager.INVESTIGATION_COLLECT_SAMPLE);
+            qm.onEnterMap("VILLAGE_HOUSE", player);
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 1,
+                "Reloading VILLAGE_HOUSE at sub-stage 3 restores bedside sample");
+            qm.onEnterMap("VILLAGE_HOUSE", player);
+            qm.onTalkToNpc(elder, player);
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 1,
+                "Repeated reload/talk at sub-stage 3 never duplicates bedside sample");
+
+            // Actual ELDER_SAMPLE pickup advances 3 -> 4 without changing healing potion count
+            int potionsBeforeSample = inv.getItemCount(Item.Type.POTION_HEALTH);
+            Entity sample = findItemOfType(engine, Item.Type.ELDER_SAMPLE);
+            check(sample != null, "ELDER_SAMPLE entity present for pickup");
+            Item.MAPPER.get(sample).setCollectedBy(player);
+            engine.update(1f / 60f);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_RETURN_TO_MONK,
+                "Actual ELDER_SAMPLE pickup advances investigation 3 -> 4");
+            check(inv.getItemCount(Item.Type.POTION_HEALTH) == potionsBeforeSample,
+                "ELDER_SAMPLE pickup leaves healing potion count untouched");
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 0, "Sample entity removed after pickup");
+
+            // Reloading hut at sub-stage 4 does NOT respawn sample; south gate still blocked
+            qm.onEnterMap("VILLAGE_HOUSE", player);
+            check(countItemsOfType(engine, Item.Type.ELDER_SAMPLE) == 0,
+                "Re-entering hut at sub-stage 4 never respawns collected sample");
+            String gateSub4 = qm.checkVillageExitGate(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, player);
+            check(gateSub4 != null, "South gate still blocked before delivering sample to Monk");
+            checkSupportedFontText(gateSub4, "Stage 6.4 south gate");
+
+            // Deliver sample to Monk (4 -> 5): NO fungible coins, NO potion consumed, south gate opens!
+            qm.onEnterMap("VILLAGE", player);
+            qm.onTalkToNpc(monk, player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_COMPLETE,
+                "Monk delivery advances investigation 4 -> 5 while keeping main quest at Stage 6");
+            checkSupportedDialogue(monk, "Monk 4->5");
+            check(inv.getItemCount(Item.Type.COIN) == 0,
+                "Monk does NOT award fungible coins before the Forest Spirit's coin trial");
+            check(inv.getItemCount(Item.Type.POTION_HEALTH) == potionsBeforeSample,
+                "Monk does NOT consume ordinary healing potions on sample delivery");
+            check(qm.checkVillageExitGate(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, player) == null,
+                "South gate opens once investigation is complete and Jungle Pass is held");
+
+            // Repeated Monk talk grants no coins and keeps sub-stage 5
+            qm.onTalkToNpc(monk, player);
+            check(qm.getStage() == 6 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_COMPLETE
+                && inv.getItemCount(Item.Type.COIN) == 0,
+                "Repeated Monk talk after completion stays sub-stage 5 with 0 coins");
+            qm.onTalkToNpc(villager, player);
+            checkSupportedDialogue(villager, "Villager post-cure");
+
+            // Entering JUNGLEMAP1 advances native Stage 6 -> 7
+            qm.onEnterMap("JUNGLEMAP1", player);
+            check(qm.getStage() == 7 && qm.isVillageInvestigationComplete(),
+                "Entering JUNGLEMAP1 advances native Stage 6 -> 7");
+
+            // New Game reset clears investigation sub-stage back to 0
+            qm.reset();
+            check(qm.getStage() == 0 && qm.getVillageInvestigationStage() == QuestManager.INVESTIGATION_NOT_STARTED,
+                "QuestManager.reset clears villageInvestigationStage to 0");
+        } finally {
+            world.dispose();
+        }
+    }
+
+    private static void testN2EarlySlimesAndTimedRespawns() {
+        World world = new World(Vector2.Zero, true);
+        try {
+            Engine engine = new Engine();
+            StubGame game = new StubGame(null);
+            GameViewModel vm = new GameViewModel(game);
+            TiledAshleyConfigurator configurator = new TiledAshleyConfigurator(engine, world, null);
+
+            QuestManager qm = QuestManager.INSTANCE;
+            qm.setConfigurator(configurator);
+            qm.setViewModel(vm);
+            qm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+
+            Entity player = createTestPlayer(engine, 46f, 6f);
+            Entity hunter = addNpc(engine, "tho_san", 46.5f, 5.9f);
+            Inventory inv = Inventory.MAPPER.get(player);
+
+            // 1. Two timed early village slime kills credited when talking to Hunter within respawn window
+            qm.onEnterMap("VILLAGE", player);
+            RespawnState.getInstance().registerDeath("VILLAGE_106", 60f);
+            qm.onSlimeDefeated("VILLAGE_106", true);
+            RespawnState.getInstance().registerDeath("VILLAGE_107", 60f);
+            qm.onSlimeDefeated("VILLAGE_107", true);
+
+            // Reload VILLAGE while those 2 timers are still active -> credits preserved without losing kills
+            qm.onEnterMap("VILLAGE", player);
+            qm.setStage(2);
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 3 && qm.getSlimesDefeated() == 2,
+                "Two active timed early slime kills credited as 2/4 across VILLAGE reload");
+            checkSupportedDialogue(hunter, "Hunter 2/4 early kills");
+            qm.onSlimeDefeated("VILLAGE_108", true);
+            qm.onSlimeDefeated("VILLAGE_109", true);
+            check(qm.getStage() == 4 && qm.getSlimesDefeated() == 4,
+                "Remaining 2 village slimes complete hunt Stage 3 -> 4");
+
+            // 2. Respawn expiry clears early kill credit (zero double-counting!)
+            qm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+            qm.onEnterMap("VILLAGE", player);
+            RespawnState.getInstance().registerDeath("VILLAGE_106", 60f);
+            qm.onSlimeDefeated("VILLAGE_106", true);
+            // Simulate timed respawn occurring before Hunter talk
+            RespawnState.getInstance().clearRespawn("VILLAGE_106");
+            qm.onEntityRespawned("VILLAGE_106");
+            // Kill the respawned same slime again -> should count as 1, NOT 2!
+            RespawnState.getInstance().registerDeath("VILLAGE_106", 60f);
+            qm.onSlimeDefeated("VILLAGE_106", true);
+            qm.setStage(2);
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 3 && qm.getSlimesDefeated() == 1,
+                "Respawned early slime killed again counts once (1/4), never double-counted");
+
+            // 3. All 4 village slimes killed early -> Stage 2 -> 4 directly, next talk -> Stage 5 rewards
+            qm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+            qm.onEnterMap("VILLAGE", player);
+            for (int id = 106; id <= 109; id++) {
+                RespawnState.getInstance().registerDeath("VILLAGE_" + id, 60f);
+                qm.onSlimeDefeated("VILLAGE_" + id, true);
+            }
+            qm.setStage(2);
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 4 && qm.getSlimesDefeated() == 4,
+                "All 4 early timed village kills advance Stage 2 -> 4 immediately");
+            int potionsBefore = inv.getItemCount(Item.Type.POTION_HEALTH);
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 5 && inv.getItemCount(Item.Type.POTION_HEALTH) == potionsBefore + 2,
+                "Follow-up Hunter talk grants Stage 4 -> 5 rewards");
+
+            // 4. Non-village slimes (e.g. JUNGLEMAP1) never credit village hunt
+            qm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+            qm.onEnterMap("JUNGLEMAP1", player);
+            qm.onSlimeDefeated("JUNGLEMAP1_1", false);
+            qm.onSlimeDefeated("JUNGLEMAP1_2", false);
+            qm.onEnterMap("VILLAGE", player);
+            qm.setStage(2);
+            qm.onTalkToNpc(hunter, player);
+            check(qm.getStage() == 3 && qm.getSlimesDefeated() == 0,
+                "Other-region slime kills never credit village hunt");
+
+            // 5. Notice banner clearing via GameViewModel.clearFloatingText()
+            final boolean[] clearedEventSeen = {false};
+            vm.onPropertyChange(GameViewModel.FLOATING_TEXT, Map.Entry.class, entry -> {
+                if (entry == null) clearedEventSeen[0] = true;
+            });
+            vm.showFloatingText("[YELLOW]Test notice![]", 10f, 10f);
+            check(vm.getFloatingText() != null, "showFloatingText stores active notice");
+            vm.clearFloatingText();
+            check(vm.getFloatingText() == null && clearedEventSeen[0],
+                "clearFloatingText clears notice and fires null event to GameView");
+
+            qm.reset();
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+        } finally {
+            world.dispose();
+        }
+    }
+
+    private static int tsxSpan(String resourcePath) throws Exception {
+        Document doc = parseResourceXml(resourcePath);
+        int tileCount = Integer.parseInt(doc.getDocumentElement().getAttribute("tilecount"));
+        int maxId = -1;
+        NodeList tiles = doc.getElementsByTagName("tile");
+        for (int i = 0; i < tiles.getLength(); i++) {
+            int id = Integer.parseInt(((Element) tiles.item(i)).getAttribute("id"));
+            if (id > maxId) maxId = id;
+        }
+        return Math.max(tileCount, maxId + 1);
+    }
+
+    private static String readProperty(Element element, String propName) {
+        NodeList props = element.getElementsByTagName("property");
+        for (int i = 0; i < props.getLength(); i++) {
+            Element p = (Element) props.item(i);
+            if (propName.equals(p.getAttribute("name"))) {
+                return p.getAttribute("value");
+            }
+        }
+        return null;
+    }
+
+    private static void checkSupportedDialogue(Entity npcEntity, String context) {
+        Npc npc = Npc.MAPPER.get(npcEntity);
+        check(npc != null && npc.getDialogue() != null && npc.getDialogue().length > 0,
+            "Dialogue present for " + context);
+        for (String line : npc.getDialogue()) {
+            checkSupportedFontText(line, context);
+        }
+    }
+
+    private static void checkSupportedFontText(String raw, String context) {
+        check(raw != null && !raw.isBlank(), "Non-blank text for " + context);
+        String plain = raw.replaceAll("\\[[A-Z_]*\\]", "");
+        final String supported = " abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,'\"()/:+-";
+        for (int i = 0; i < plain.length(); i++) {
+            char c = plain.charAt(i);
+            check(supported.indexOf(c) >= 0,
+                "Unsupported skin.json character '" + c + "' in " + context + ": " + raw);
+        }
+    }
+
     private static Document parseResourceXml(String resourcePath) throws Exception {
         try (InputStream is = SaveAndQuestRegressionCheck.class.getClassLoader().getResourceAsStream(resourcePath)) {
             check(is != null, "Packaged resource exists on classpath: " + resourcePath);
@@ -1285,8 +1866,18 @@ public final class SaveAndQuestRegressionCheck {
 
         check(!GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, empty, 0),
             "First departure south VILLAGE -> JUNGLEMAP1 blocked without Jungle Pass");
+        check(!GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, withJungleKey, 5, 0),
+            "South departure blocked at Stage 5 even with Jungle Pass until Rusty Sword + investigation");
+        for (int sub = 0; sub < QuestManager.INVESTIGATION_COMPLETE; sub++) {
+            check(!GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, withJungleKey, 6, sub),
+                "South departure blocked at Stage 6 investigation sub-stage " + sub);
+        }
+        check(GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, withJungleKey, 6, QuestManager.INVESTIGATION_COMPLETE),
+            "South departure allowed at Stage 6 once investigation complete and Jungle Pass held");
+        check(!GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, empty, 6, QuestManager.INVESTIGATION_COMPLETE),
+            "South departure still requires Jungle Pass even after investigation complete");
         check(GameScreen.isPortalAllowed(MapAsset.VILLAGE, MapAsset.JUNGLEMAP1, withJungleKey, 6),
-            "Departure south VILLAGE -> JUNGLEMAP1 allowed with Jungle Pass");
+            "Legacy 4-arg Stage 6 south departure allowed with Jungle Pass");
         check(GameScreen.isPortalAllowed(MapAsset.JUNGLEMAP2, MapAsset.JUNGLEMAP1, empty, 0),
             "Backward travel JUNGLEMAP2 -> JUNGLEMAP1 allowed without Jungle Pass");
 

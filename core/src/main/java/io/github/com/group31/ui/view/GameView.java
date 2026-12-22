@@ -8,6 +8,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
+import com.badlogic.gdx.graphics.g2d.GlyphLayout;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -17,6 +18,7 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.Touchable;
 import com.badlogic.gdx.scenes.scene2d.actions.Actions;
+import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.HorizontalGroup;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -54,6 +56,16 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private static final Color PANEL_TEXT_COLOR = new Color(0.16f, 0.12f, 0.10f, 1f);
     private static final Color SLOT_COUNT_TEXT_COLOR = new Color(1f, 0.95f, 0.78f, 1f);
     private static final Color SLOT_COUNT_BG_COLOR = new Color(0.08f, 0.06f, 0.05f, 0.96f);
+    private static final Color NOTICE_BG_TINT = new Color(0.55f, 0.55f, 0.62f, 0.96f);
+    private static final Color NOTICE_DEFAULT_COLOR = new Color(0.98f, 0.95f, 0.86f, 1f);
+    private static final Color NOTICE_GOLD_COLOR = new Color(1f, 0.93f, 0.48f, 1f);
+    private static final Color NOTICE_RED_COLOR = new Color(1f, 0.62f, 0.56f, 1f);
+    private static final Color NOTICE_GREEN_COLOR = new Color(0.64f, 0.98f, 0.68f, 1f);
+    private static final Color NOTICE_CYAN_COLOR = new Color(0.62f, 0.94f, 1f, 1f);
+    private static final Color NOTICE_SILVER_COLOR = new Color(0.90f, 0.92f, 0.96f, 1f);
+    private static final float NOTICE_TOP_MARGIN = 6f;
+    private static final float NOTICE_SIDE_MARGIN = 16f;
+    private static final float NOTICE_DURATION = 2.4f;
     private static final float SLOT_COUNT_MAX_WIDTH = 19f;
     private static final float SLOT_COUNT_MAX_HEIGHT = 7f;
     private static final float SLOT_COUNT_MAX_SCALE = 0.85f;
@@ -69,6 +81,14 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private Label.LabelStyle panelTitleStyle;
     private Label.LabelStyle panelBodyStyle;
     private Label.LabelStyle mapBodyStyle;
+    private Label.LabelStyle noticeTextStyle;
+
+    // Single reusable top-center notification banner (no jumping, no stacking, no texture leak)
+    private Table noticeBanner;
+    private Label noticeLabel;
+    private Cell<Label> noticeLabelCell;
+    private final GlyphLayout noticeLayout = new GlyphLayout();
+    private boolean noticeActive = false;
 
     // Quest Panel Background
     private Texture questBgTexture;
@@ -119,11 +139,16 @@ public class GameView extends View<GameViewModel> implements Disposable {
     @Override
     protected void setStage(Stage stage) {
         super.setStage(stage);
-        if (stage != null && menuContainer != null) {
-            if (menuContainer.getParent() == null) {
-                stage.addActor(menuContainer);
+        if (stage != null) {
+            if (noticeBanner != null && noticeBanner.getParent() == null) {
+                stage.addActor(noticeBanner);
             }
-            menuContainer.toFront();
+            if (menuContainer != null) {
+                if (menuContainer.getParent() == null) {
+                    stage.addActor(menuContainer);
+                }
+                menuContainer.toFront();
+            }
         }
     }
 
@@ -206,12 +231,16 @@ public class GameView extends View<GameViewModel> implements Disposable {
     }
 
     private void updateHudVisibility() {
-        if (bottomLeft == null) {
-            return;
-        }
         boolean menuOpen = menuContainer != null && menuContainer.isVisible();
         boolean dialogueOpen = dialogueBox != null && dialogueBox.getParent() != null;
-        bottomLeft.setVisible(!menuOpen && !dialogueOpen);
+        if (bottomLeft != null) {
+            bottomLeft.setVisible(!menuOpen && !dialogueOpen);
+        }
+        if (noticeBanner != null) {
+            boolean dialogueCrowdsTop = dialogueOpen
+                && (dialogueBox.getTop() + 4f >= noticeBanner.getY());
+            noticeBanner.setVisible(noticeActive && !menuOpen && !dialogueCrowdsTop);
+        }
     }
 
     private Texture loadFaceset(String path) {
@@ -252,6 +281,20 @@ public class GameView extends View<GameViewModel> implements Disposable {
         panelBodyStyle.fontColor = new Color(PANEL_TEXT_COLOR);
         mapBodyStyle = new Label.LabelStyle(skin.get("small", Label.LabelStyle.class));
         mapBodyStyle.fontColor = new Color(PANEL_TEXT_COLOR);
+        noticeTextStyle = new Label.LabelStyle(skin.get("tiny", Label.LabelStyle.class));
+        noticeTextStyle.fontColor = new Color(NOTICE_DEFAULT_COLOR);
+
+        // Single reusable top-center notice banner backed by existing skin nine-patch
+        noticeBanner = new Table();
+        noticeBanner.setTouchable(Touchable.disabled);
+        NinePatchDrawable noticeBg = new NinePatchDrawable(skin.getPatch("bar_frame"));
+        noticeBanner.setBackground(noticeBg.tint(NOTICE_BG_TINT));
+        noticeBanner.pad(4f, 8f, 5f, 8f);
+        noticeLabel = new Label("", noticeTextStyle);
+        noticeLabel.setAlignment(Align.center);
+        noticeLabel.setWrap(true);
+        noticeLabelCell = noticeBanner.add(noticeLabel).center();
+        noticeBanner.setVisible(false);
 
         // Reuse skin's flat bar region with dark tint for slot quantity strips (no new texture).
         countBadgeDrawable = new TextureRegionDrawable(skin.getRegion("bar")).tint(SLOT_COUNT_BG_COLOR);
@@ -694,30 +737,96 @@ public class GameView extends View<GameViewModel> implements Disposable {
     }
 
     private void showFloatingText(Map.Entry<Vector2, String> textAndPos) {
-        final Vector2 position = textAndPos.getKey();
-        String text = textAndPos.getValue();
-
-        boolean hasRainbow = false;
-        if (text.toUpperCase().contains("[RAINBOW]")) {
-            hasRainbow = true;
-            text = text.replaceAll("(?i)\\[RAINBOW\\]", "");
+        if (disposed || noticeBanner == null || noticeLabel == null) {
+            return;
+        }
+        if (textAndPos == null || textAndPos.getValue() == null || textAndPos.getValue().isBlank()) {
+            hideNoticeBanner();
+            return;
         }
 
-        float duration = 2.5f;
-        String formatting = hasRainbow ? "[%75]{JUMP=1.5;0.4;0.8}{RAINBOW}" : "[%75]{JUMP=1.5;0.4;0.8}";
+        String raw = textAndPos.getValue().trim();
+        Color inkColor = NOTICE_DEFAULT_COLOR;
+        String clean = raw;
+        if (clean.startsWith("[")) {
+            int close = clean.indexOf(']');
+            if (close > 1) {
+                String tag = clean.substring(1, close).toUpperCase(java.util.Locale.ROOT);
+                inkColor = colorForNoticeTag(tag);
+                clean = clean.substring(close + 1);
+            }
+        }
+        if (clean.endsWith("[]")) {
+            clean = clean.substring(0, clean.length() - 2);
+        }
+        clean = clean.trim();
+        if (clean.isEmpty()) {
+            hideNoticeBanner();
+            return;
+        }
 
-        TextraLabel textraLabel = new TypingLabel(formatting + text, skin, "small");
-        stage.addActor(textraLabel);
+        float stageW = stage != null ? stage.getViewport().getWorldWidth() : 320f;
+        float stageH = stage != null ? stage.getViewport().getWorldHeight() : 180f;
+        float padX = noticeBanner.getPadLeft() + noticeBanner.getPadRight();
+        float maxTextW = Math.max(80f, stageW - (NOTICE_SIDE_MARGIN * 2f) - padX);
 
-        textraLabel.addAction(
-            Actions.parallel(
-                Actions.sequence(Actions.delay(duration), Actions.removeActor()),
-                Actions.forever(Actions.run(() -> {
-                    Vector2 stageCoords = toStageCoords(position);
-                    textraLabel.setPosition(stageCoords.x, stageCoords.y);
-                }))
-            )
-        );
+        noticeLayout.setText(noticeTextStyle.font, clean);
+        float targetTextW = Math.min(maxTextW, (float) Math.ceil(noticeLayout.width) + 2f);
+        noticeLayout.setText(noticeTextStyle.font, clean, Color.WHITE, targetTextW, Align.center, true);
+        float measuredW = Math.min(maxTextW, Math.max(24f, (float) Math.ceil(noticeLayout.width) + 2f));
+        float measuredH = Math.max(noticeTextStyle.font.getLineHeight(), (float) Math.ceil(noticeLayout.height) + 1f);
+
+        noticeLabel.setText(clean);
+        noticeLabel.setColor(inkColor);
+        noticeLabel.setWidth(measuredW);
+        noticeLabel.invalidateHierarchy();
+        noticeLabelCell.width(measuredW).height(measuredH);
+        noticeBanner.invalidateHierarchy();
+        noticeBanner.pack();
+
+        float bannerW = Math.min(stageW - NOTICE_SIDE_MARGIN * 2f, noticeBanner.getWidth());
+        float bannerH = noticeBanner.getHeight();
+        noticeBanner.setSize(bannerW, bannerH);
+        float bx = Math.round((stageW - bannerW) * 0.5f);
+        float by = Math.round(Math.max(NOTICE_TOP_MARGIN, stageH - bannerH - NOTICE_TOP_MARGIN));
+        noticeBanner.setPosition(bx, by);
+
+        if (stage != null && noticeBanner.getParent() == null) {
+            stage.addActor(noticeBanner);
+        }
+        if (dialogueBox != null && dialogueBox.getParent() != null) {
+            dialogueBox.toFront();
+        }
+        if (menuContainer != null && menuContainer.isVisible()) {
+            menuContainer.toFront();
+        }
+
+        noticeActive = true;
+        noticeBanner.clearActions();
+        noticeBanner.addAction(Actions.sequence(
+            Actions.delay(NOTICE_DURATION),
+            Actions.run(this::hideNoticeBanner)
+        ));
+        updateHudVisibility();
+    }
+
+    private void hideNoticeBanner() {
+        noticeActive = false;
+        if (noticeBanner != null) {
+            noticeBanner.clearActions();
+            noticeBanner.setVisible(false);
+        }
+    }
+
+    private static Color colorForNoticeTag(String tag) {
+        return switch (tag) {
+            case "RED" -> NOTICE_RED_COLOR;
+            case "YELLOW", "GOLD", "RAINBOW" -> NOTICE_GOLD_COLOR;
+            case "GREEN" -> NOTICE_GREEN_COLOR;
+            case "CYAN" -> NOTICE_CYAN_COLOR;
+            case "LIGHT_GRAY" -> NOTICE_SILVER_COLOR;
+            default -> NOTICE_DEFAULT_COLOR;
+        };
     }
 
     // ── Scarecrow puzzle labels ───────────────────────────────────────────────
@@ -784,6 +893,15 @@ public class GameView extends View<GameViewModel> implements Disposable {
             menuContainer.remove();
             menuContainer = null;
         }
+        hideNoticeBanner();
+        if (noticeBanner != null) {
+            noticeBanner.clear();
+            noticeBanner.remove();
+            noticeBanner = null;
+        }
+        noticeLabel = null;
+        noticeLabelCell = null;
+        noticeTextStyle = null;
         if (dialogueBox != null) {
             dialogueBox.remove();
             dialogueBox.dispose();

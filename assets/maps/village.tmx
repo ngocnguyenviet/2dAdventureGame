@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="54" height="45" tilewidth="16" tileheight="16" infinite="0" nextlayerid="14" nextobjectid="118">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="54" height="45" tilewidth="16" tileheight="16" infinite="0" nextlayerid="17" nextobjectid="118">
  <tileset firstgid="1" source="TilesetFloor.tsx"/>
  <tileset firstgid="573" source="TilesetInteriorFloor.tsx"/>
  <tileset firstgid="947" source="TilesetElement.tsx"/>
@@ -10,9 +10,10 @@
  <tileset firstgid="2498" source="TilesetField.tsx"/>
  <tileset firstgid="2573" source="Combined3.tsx"/>
  <tileset firstgid="2685" source="TilesetTowers.tsx"/>
+ <tileset firstgid="2829" source="TilesetDesert.tsx"/>
  <layer id="1" name="floor1" width="54" height="45">
   <data encoding="base64" compression="zlib">
-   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
+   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
   </data>
  </layer>
  <layer id="5" name="back1" width="54" height="45">
@@ -20,12 +21,12 @@
    <property name="collidable" type="bool" value="true"/>
   </properties>
   <data encoding="base64" compression="zlib">
-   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
+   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
   </data>
  </layer>
  <layer id="9" name="back2" width="54" height="45">
   <data encoding="base64" compression="zlib">
-   eJztWElOwzAUNVLboPZiDCdhOARXQQyHoC1sGCSGAmvagoAOrGANTcOrBJLrfMdjExPxpLfI5Pzn//08MDaPYcTYCByDbxFLoYN7t+AdeB+lr33jqMJYE2xV3NqZIrZkFt8yY0vL6eei7kXreoCeLthz1KWCqFuVXxXe64x91OX3JtATg9MF6xKhyi+FNmI8Bk/AqIFPG/PPqXt5wLX2+tDzCD7lmAOdmF1rL5npqSK/VadQjaATs03t5Q0xPyHGbFP3rjXl8m9d2MRomx9Rh8m/9zCu9sED8FBjjPmoId1+F3WY/PsUWs7Ac/AiJ+/Q7XeXPhxAyxAcgWNCFz+/8eso1ZqqibZaYJtoMw/fWKkxtgqugeu19HN+fuPXUao1VRd6emDfsQZsvWIDWjbBLXCb0MXPb/w6SrWmivH+FEwcdfny0tAQ4lxXRmT5xl+Grm+ofMHHGmOH8A1bZPmGGGuWL/jwjV2PurIgxpoQe/1UngjfWPT5gCkojxO1UmccLuvFoiBqpc44XNaLi4KsZnRrafqjI7Tak9WMaS2FVnuymjGtpRBqr+zQPZe2HTtFjTmVh8vekyEUv1d5uOw9GUL0ex8oi45QEdJcqto/meyvfI9rqp90+061fzI5l/E9Hqh+0u071bmL6bmMz1qk+om/1ylwDisL/r05bFwiN1fgtaFfhQZexw34DL6Ar4Rf+dKo247L/3gdA/AT/AInRL58eYhuO6r3xJyI1786YuJbvm3KQ2z6VGxH9r3Ks8SciNcmMWTptsmhy/d8bcVR+toFrvNAEfPIN9vcyjU=
+   eJztmEluFDEUhh0pSbXSAhYMe8iCYQ8sGNYMBwkZbhBAHCEcAQnOAGSAPUk6sCYTIRMrkGAF6W6+lkAYl10eq6sS5Zc+tVxdZfu3Xz3bJcT/mm4K8RAeweOmyGmMaw9gHCaa+XJqzQ4KMQfzg/F1zdC/p4Y+6nw/5/dFCZ56+oifVVhL4Msm2fdLfl/Ba5gN8PZ1RIhvI+ZrB/hpQ6cPvmQt4mUJlqHl6GuBPr6Bt5DxTEN5TnetX4qJvXX8bMBmn+fA1ufY2Ov2/AwJMTAU3EVvufQ5JPaqkDw/dexzyFoSG1MxbbvKtqbqFDM/8jyHtO2jojXVRa7jrpvn2LbLlOu4x8zzDnlwF/ZgX5MTT1DfSTgFp+EMnIVzsAGbhvbmqGseFgx5tuxxvzMsxF24B/eH8/+fp+0LMAoX4RJchivwHX4Y+raKnzVYj1w/QnPFOF4mYBKmNL6uUtc1uA434CbcgtuWNtr46UA30lfZuaJK1TlXHBXZ8sZhlWvesOWFFHuMJ5q8ESpb3pD3EUV5IUXeeJbQV5HUfcTMn/6qZxe5rMsbZX/38JVuH6F6VctjzbyPw7AGqF7V8rTBR9VrgClmfGOpbrFnihnfWKpj7JlixjeWQmOvaJ9+rH9qZUKswHv4kOXLpvtC6++XdmlrD/bhS5Yvm+4zSfXh+lxqdWir22uvIcRAI1823WeS6sP1ubrrqPioq6p6r3WynZ98zlep32vdOLmOne385PNdJvX7oBsn17GznZ98v8ukjEXdOMnXWhWuYVXqE3uprUT7qePcXG+9Y24WYckzX9VNso9l2ILPsK3JV6k8utYTcxaVfezAT/gFB5r5SpVDXOuxnUXVOVHLf320NW3IfdDlkJA5VOsper7oLKrOiVr26UOR75A5jHlejq12li/HKHYdqGId+Q1txXar
   </data>
  </layer>
  <layer id="10" name="back3" width="54" height="45" visible="0">
@@ -43,7 +44,7 @@
    eJzt1UkOAiEQhWFcVd//WA6tXsHZKzg/V3TUhQKGIvm/5C1IIIGi6A4BAAAAAAAAAAAApfUWwlxZKEurvZtydjrLXjkoR6fnSqn9TfPuz7md37vLrf0362ucfVj7UVd2/et5PPftL97uMrF23uT2Qq5+0Bue3j4+8/qtztXCfzZF7ff9D63331j7nihTZWZx3Hr/rbTvtbJRthbHrfffSfs/KxflanH8ABoRS78=
   </data>
  </layer>
- <objectgroup id="10" name="trigger">
+ <objectgroup id="15" name="trigger">
   <object id="77" name="portal_trigger" x="549.667" y="52.6666" width="38" height="13">
    <properties>
     <property name="targetMap" value="ICEMAP1"/>
@@ -70,11 +71,25 @@
   </object>
   <object id="116" name="checkpoint_trigger" x="356" y="594.25" width="39.5" height="28"/>
  </objectgroup>
- <objectgroup id="9" name="objects">
+ <objectgroup id="16" name="objects">
   <object id="78" name="Player" gid="2455" x="544" y="152.667" width="32" height="32">
    <properties>
     <property name="camFollow" type="bool" value="true"/>
     <property name="controller" type="bool" value="true"/>
+   </properties>
+  </object>
+  <object id="82" name="monk" gid="2467" x="761.333" y="120" width="32" height="32">
+   <properties>
+    <property name="dialogue" value="[IDLE]I am studying the strange oasis sickness."/>
+    <property name="faceset" value="ui/npc_faceset/monk.png"/>
+    <property name="npcName" value="Monk"/>
+   </properties>
+  </object>
+  <object id="83" name="villager" gid="2465" x="651" y="116.5" width="32" height="32">
+   <properties>
+    <property name="dialogue" value="[IDLE]Neighbors who wandered near the sealed dungeon entrance keep falling ill."/>
+    <property name="faceset" value="ui/npc_faceset/villager.png"/>
+    <property name="npcName" value="villager"/>
    </properties>
   </object>
   <object id="96" gid="2486" x="431.25" y="589.5" width="16" height="16">
@@ -127,7 +142,15 @@
  </objectgroup>
  <layer id="13" name="fore1" width="54" height="45">
   <data encoding="base64" compression="zlib">
-   eJzt19sJgDAMBdBA6dDqJup6PsawC0h/hFo9B/KfEAi5EcAfbSliT627oOYoOzrtiU4NOWIsNeXWnTxrLvMspdaPzQVv4G68k78R7vnXAYBWavmp13xVy0+95ysAAHjaBWW7FME=
+   eJzt18sJgEAMBcCAWLTaidqenzJMA7IXYVedgdyTQ0JeBPBHWxexd7W7AL5s6CPGrKmv3cmz5pxnyVo/Nhe0wN1ok78R7h25G6f9AAAqKOWnt+arUn56e74CAICnXSwUEuw=
+  </data>
+ </layer>
+ <layer id="14" name="fore2" width="54" height="45">
+  <properties>
+   <property name="collision" type="bool" value="false"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJztz8EJgDAURMF/Sf9FGFOJmrbc9CAIOgPvvlsFAPzZ1qp62tNob695zpEvZ7rS/NAvAAAAAAAAgOUGTR0F0Q==
   </data>
  </layer>
 </map>

@@ -80,6 +80,7 @@ import java.util.function.Consumer;
 public class GameScreen extends ScreenAdapter {
     private static final Family PLAYER_FAMILY = Family.all(Player.class).get();
     private static final long CHECKPOINT_COOLDOWN_MS = 5000L;
+    private static final float BLOCKED_PORTAL_NOTICE_INTERVAL = 1.5f;
 
     private final GdxGame game;
     private final Stage stage;
@@ -100,6 +101,8 @@ public class GameScreen extends ScreenAdapter {
     private boolean checkpointWritesBlocked = false;
     private long lastCheckpointTime = 0L;
     private Rectangle lastCheckpointRect = null;
+    private float blockedPortalNoticeCooldown = 0f;
+    private MapAsset lastBlockedPortalTarget = null;
 
     public GameScreen(GdxGame game) {
         this.game = game;
@@ -158,6 +161,7 @@ public class GameScreen extends ScreenAdapter {
         }
         this.viewModel.closeMenu();
         this.viewModel.hideDialogue();
+        this.viewModel.clearFloatingText();
     }
 
     @Override
@@ -168,6 +172,8 @@ public class GameScreen extends ScreenAdapter {
         this.checkpointWritesBlocked = false;
         this.lastCheckpointTime = 0L;
         this.lastCheckpointRect = null;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
 
         ScarecrowPuzzleManager.INSTANCE.reset();
         disposeGameView();
@@ -238,17 +244,28 @@ public class GameScreen extends ScreenAdapter {
         Entity player = findPlayerEntity();
         if (loadedData != null && player != null) {
             restorePlayerState(player, loadedData, startMap, startMapAsset, true);
+            CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
+            if (cameraSystem != null) {
+                cameraSystem.setMap(startMap);
+            }
         } else {
             QuestManager.INSTANCE.setViewModel(viewModel);
             QuestManager.INSTANCE.reset();
             if (player != null) {
                 QuestManager.INSTANCE.setPlayer(player);
-                QuestManager.INSTANCE.updateQuestHUD();
+                QuestManager.INSTANCE.onEnterMap(startMapAsset.name(), player);
                 syncHudFromPlayer(player);
-                if (readFailureWarning != null) {
-                    Transform transform = Transform.MAPPER.get(player);
-                    if (transform != null) {
+                CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
+                if (cameraSystem != null) {
+                    cameraSystem.setMap(startMap);
+                }
+                Transform transform = Transform.MAPPER.get(player);
+                if (transform != null) {
+                    if (readFailureWarning != null) {
                         viewModel.showFloatingText(readFailureWarning,
+                            transform.getPosition().x, transform.getPosition().y + 1f);
+                    } else if (startMapAsset == MapAsset.VILLAGE) {
+                        viewModel.showFloatingText("[YELLOW]Speak to the Chief south of the well (press E)![]",
                             transform.getPosition().x, transform.getPosition().y + 1f);
                     }
                 }
@@ -341,6 +358,8 @@ public class GameScreen extends ScreenAdapter {
         this.screenSessionId++;
         this.portalTransitionPending = false;
         this.lastCheckpointRect = null;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
 
         // Only save when the player is alive; never overwrite a valid checkpoint with dead state.
         Entity player = findPlayerEntity();
@@ -383,6 +402,9 @@ public class GameScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
         delta = Math.min(1 / 30f, delta);
+        if (blockedPortalNoticeCooldown > 0f) {
+            blockedPortalNoticeCooldown = Math.max(0f, blockedPortalNoticeCooldown - delta);
+        }
         engine.update(delta);
 
         uiViewport.apply();
@@ -406,20 +428,34 @@ public class GameScreen extends ScreenAdapter {
 
     /**
      * Checks whether travel from {@code currentMap} to {@code targetMap} is allowed given the
-     * player's inventory and current quest stage. Enforces first-departure gates from VILLAGE
-     * south (Jungle Pass) and north (Chief report + Magic Shard), while allowing backward travel
-     * within regions.
+     * player's inventory, quest stage, and stage-6 investigation progress. Enforces first-departure
+     * gates from VILLAGE south (Rusty Sword / stage >= 6, completed investigation, and Jungle Pass)
+     * and north (Chief report + Magic Shard), while allowing backward travel within regions.
      */
     public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap, Inventory inventory) {
-        return isPortalAllowed(currentMap, targetMap, inventory, QuestManager.INSTANCE.getStage());
+        return isPortalAllowed(currentMap, targetMap, inventory,
+            QuestManager.INSTANCE.getStage(),
+            QuestManager.INSTANCE.getVillageInvestigationStage());
     }
 
     public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap, Inventory inventory, int questStage) {
+        int legacyInvestigation = questStage >= 6
+            ? QuestManager.INVESTIGATION_COMPLETE
+            : QuestManager.INVESTIGATION_NOT_STARTED;
+        return isPortalAllowed(currentMap, targetMap, inventory, questStage, legacyInvestigation);
+    }
+
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap,
+                                          Inventory inventory, int questStage,
+                                          int villageInvestigationStage) {
         if (targetMap == null) {
             return false;
         }
         if (currentMap == MapAsset.VILLAGE && targetMap == MapAsset.JUNGLEMAP1) {
-            return inventory != null && inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY) > 0;
+            boolean hasJunglePass = inventory != null && inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY) > 0;
+            boolean investigationComplete = questStage > 6
+                || (questStage == 6 && villageInvestigationStage >= QuestManager.INVESTIGATION_COMPLETE);
+            return hasJunglePass && investigationComplete;
         }
         if (currentMap == MapAsset.VILLAGE && targetMap == MapAsset.ICEMAP1) {
             return questStage >= 12 && inventory != null && inventory.getItemCount(Item.Type.MAGIC_SHARD) > 0;
@@ -444,19 +480,17 @@ public class GameScreen extends ScreenAdapter {
         MapAsset currentMap = currentMapAsset();
         Inventory inventory = Inventory.MAPPER.get(player);
         int questStage = QuestManager.INSTANCE.getStage();
-        if (!isPortalAllowed(currentMap, targetMapAsset, inventory, questStage)) {
-            Transform transform = Transform.MAPPER.get(player);
-            if (transform != null) {
-                if (targetMapAsset == MapAsset.JUNGLEMAP1) {
-                    viewModel.showFloatingText("[RED]Requires: Jungle Pass (Jungle Map Key)![]",
+        int investigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
+        if (!isPortalAllowed(currentMap, targetMapAsset, inventory, questStage, investigationStage)) {
+            if (this.blockedPortalNoticeCooldown <= 0f || targetMapAsset != this.lastBlockedPortalTarget) {
+                String gateMessage = QuestManager.INSTANCE.checkVillageExitGate(currentMap, targetMapAsset, player);
+                Transform transform = Transform.MAPPER.get(player);
+                if (transform != null && gateMessage != null) {
+                    viewModel.showFloatingText(gateMessage,
                         transform.getPosition().x, transform.getPosition().y + 1f);
-                } else if (targetMapAsset == MapAsset.ICEMAP1) {
-                    boolean hasShard = inventory != null && inventory.getItemCount(Item.Type.MAGIC_SHARD) > 0;
-                    String msg = (hasShard && questStage < 12)
-                        ? "[RED]Report to the Village Chief before entering the Ice Land![]"
-                        : "[RED]Requires: Magic Shard![]";
-                    viewModel.showFloatingText(msg, transform.getPosition().x, transform.getPosition().y + 1f);
                 }
+                this.blockedPortalNoticeCooldown = BLOCKED_PORTAL_NOTICE_INTERVAL;
+                this.lastBlockedPortalTarget = targetMapAsset;
             }
             return;
         }
@@ -465,6 +499,8 @@ public class GameScreen extends ScreenAdapter {
         Float targetY = trigger.getMapObject().getProperties().get("targetY", Float.class);
 
         this.portalTransitionPending = true;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
         final long sessionId = this.screenSessionId;
 
         Gdx.app.postRunnable(() -> {
@@ -633,6 +669,8 @@ public class GameScreen extends ScreenAdapter {
 
         data.questStage = QuestManager.INSTANCE.getStage();
         data.slimesDefeated = QuestManager.INSTANCE.getSlimesDefeated();
+        data.villageInvestigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
+        data.hasVillageInvestigationStage = true;
         data.frostOreCount = QuestManager.INSTANCE.getFrostOreCount();
         data.hasSacredSpringWater = QuestManager.INSTANCE.isHasSacredSpringWater();
         data.hasFrozenHeart = QuestManager.INSTANCE.isHasFrozenHeart();
@@ -716,7 +754,8 @@ public class GameScreen extends ScreenAdapter {
             data.frostOreCount,
             data.hasSacredSpringWater,
             data.hasFrozenHeart,
-            data.fishingRodSpawned
+            data.fishingRodSpawned,
+            data.villageInvestigationStage
         );
         QuestManager.INSTANCE.onEnterMap(mapAsset.name(), player);
 

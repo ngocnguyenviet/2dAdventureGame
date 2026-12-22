@@ -8,8 +8,10 @@
 | N1 · task_276aac7b94b3 | CHANGES_REQUIRED | Antigravity Neon High | Combined the ten Java files, retained M1 build, grouped seven chest previews and added regressions. Real village shard handling failed independent review. |
 | N1 revision 1 · task_83e9bb45c156 | APPROVED | Antigravity Neon High | ctx_d8b31413ee77. Corrected village.tmx, QuestManager, GameScreen and SaveAndQuestRegressionCheck. One Chief reward, early gate locked, legacy shard recognized. |
 | N1-R · task_117da2f0e98b | APPROVED | Codex | 17,017 assertions, 12 map loads, native stage 20, checkpoint, fresh game and both stage 10 routes through stage 13 passed. See REVIEW_LOG. |
-| N2 | IN_PROGRESS | Antigravity Neon High, Codex D1-R | N1 approved at 191d99d. Port D1 revision b8900cb as a saved investigation within stage 6, verify compatibility and the hut return and south forest route. |
-| N3, E1, W1 | PENDING | Antigravity, Codex review | Preserve existing forest and ice, conclude the dungeon, polish weapon interactions in separate gates. |
+| N2 · task_5af1f062a664 and task_fbb943a6bb19 | APPROVED | Antigravity Neon High | Ported b8900cb onto fbbcc7e. Village and house, quest and saved progress, pickups, respawns, gates, HUD and regression checks. Follow-up fixed map IDs. |
+| N2-R · task_b75b2568d464 and D1-R · task_7728aa073c32 | APPROVED | Codex | 19,967 assertions, build, distribution, village to forest, legacy 6 and 20 and 12 map loads. See REVIEW_LOG and namphong/n2. Approval covers the NamPhong adaptation. |
+| N3F | PENDING | Antigravity Neon High, Codex review | Verify the three forest trials, assemble the key and recover rewards across map transitions and saves. |
+| N3I, E1, W1 | PENDING | Antigravity, Codex review | Verify the ice forge, conclude the dungeon, polish weapon interactions in separate gates. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
 

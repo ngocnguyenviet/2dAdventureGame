@@ -29,6 +29,7 @@ public class SaveData {
     public int playerFrozenHearts;
     public int questStage;
     public int slimesDefeated;
+    public int villageInvestigationStage;
     public List<String> unlockedWeapons;
     public int currentWeaponIndex;
     public Map<String, Long> respawnTimes = new HashMap<>();
@@ -41,6 +42,7 @@ public class SaveData {
 
     public transient boolean hasValidPosition;
     public transient boolean hasValidMap;
+    public transient boolean hasVillageInvestigationStage;
 
     public SaveData() {
         // Default constructor

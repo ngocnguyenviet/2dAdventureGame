@@ -1,6 +1,7 @@
 package io.github.com.group31.quest;
 
 import com.badlogic.ashley.core.Entity;
+import io.github.com.group31.asset.MapAsset;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Experience;
@@ -8,8 +9,13 @@ import io.github.com.group31.component.Inventory;
 import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Npc;
 import io.github.com.group31.component.Transform;
+import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.tiled.TiledAshleyConfigurator;
 import io.github.com.group31.ui.model.GameViewModel;
+
+import java.util.Iterator;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 public class QuestManager {
     public static final QuestManager INSTANCE = new QuestManager();
@@ -17,10 +23,23 @@ public class QuestManager {
     public static final int REQUIRED_SLIMES = 4;
     public static final int REQUIRED_FROST_ORE = 5;
 
+    // Separate village investigation progress tracked ONLY within native stage 6
+    public static final int INVESTIGATION_NOT_STARTED = 0;
+    public static final int INVESTIGATION_VISIT_HUT = 1;
+    public static final int INVESTIGATION_TALK_ELDER = 2;
+    public static final int INVESTIGATION_COLLECT_SAMPLE = 3;
+    public static final int INVESTIGATION_RETURN_TO_MONK = 4;
+    public static final int INVESTIGATION_COMPLETE = 5;
+    public static final int MAX_INVESTIGATION_STAGE = INVESTIGATION_COMPLETE;
+
     private int currentStage = 0;
     private GameViewModel viewModel;
     private Entity player;
     private int slimesDefeated = 0;
+    private int villageInvestigationStage = INVESTIGATION_NOT_STARTED;
+    private final Map<String, Boolean> earlyVillageSlimeKills = new LinkedHashMap<>();
+    private int earlyUntrackedVillageSlimes = 0;
+    private String currentMapName = "";
     private TiledAshleyConfigurator configurator;
     private int frostOreCount = 0;
     private boolean hasSacredSpringWater = false;
@@ -62,17 +81,48 @@ public class QuestManager {
         return slimesDefeated;
     }
 
+    public int getVillageInvestigationStage() {
+        return villageInvestigationStage;
+    }
+
+    public boolean isVillageInvestigationComplete() {
+        return currentStage > 6
+            || (currentStage == 6 && villageInvestigationStage >= INVESTIGATION_COMPLETE);
+    }
+
+    public void setVillageInvestigationStage(int investigationStage) {
+        if (currentStage < 6) {
+            this.villageInvestigationStage = INVESTIGATION_NOT_STARTED;
+        } else if (currentStage >= 7) {
+            this.villageInvestigationStage = INVESTIGATION_COMPLETE;
+        } else {
+            this.villageInvestigationStage = Math.max(INVESTIGATION_NOT_STARTED,
+                Math.min(investigationStage, MAX_INVESTIGATION_STAGE));
+        }
+        updateQuestHUD();
+    }
+
     public void setStage(int stage) {
         this.currentStage = Math.max(0, Math.min(stage, MAX_STAGE));
+        if (this.currentStage < 6) {
+            this.villageInvestigationStage = INVESTIGATION_NOT_STARTED;
+        } else if (this.currentStage >= 7) {
+            this.villageInvestigationStage = INVESTIGATION_COMPLETE;
+        }
         updateQuestHUD();
     }
 
     /**
-     * Resets all quest progression, partial counters, and ice-world flags for a fresh New Game.
+     * Resets all quest progression, investigation state, partial counters, and ice-world flags
+     * for a fresh New Game.
      */
     public void reset() {
         this.currentStage = 0;
         this.slimesDefeated = 0;
+        this.villageInvestigationStage = INVESTIGATION_NOT_STARTED;
+        this.earlyVillageSlimeKills.clear();
+        this.earlyUntrackedVillageSlimes = 0;
+        this.currentMapName = "";
         this.frostOreCount = 0;
         this.hasSacredSpringWater = false;
         this.hasFrozenHeart = false;
@@ -82,20 +132,39 @@ public class QuestManager {
     }
 
     /**
-     * Restores saved quest stage and partial slime kill counter safely (preserving ice flags as defaults).
+     * Restores saved quest stage and partial slime kill counter safely, honoring native legacy
+     * stage interpretation (stages >= 6 without explicit investigation data default complete).
      */
     public void restoreState(int stage, int slimesDefeated) {
-        restoreState(stage, slimesDefeated, 0, false, false, false);
+        int clamped = Math.max(0, Math.min(stage, MAX_STAGE));
+        int legacyInvestigation = clamped >= 6 ? INVESTIGATION_COMPLETE : INVESTIGATION_NOT_STARTED;
+        restoreState(stage, slimesDefeated, 0, false, false, false, legacyInvestigation);
     }
 
     /**
-     * Restores full saved quest stage, partial counters, and ice-world quest flags safely.
+     * Restores saved quest stage, partial counters, and ice-world flags safely, honoring native
+     * legacy stage interpretation when investigation progress is not explicitly provided.
      */
     public void restoreState(int stage, int slimesDefeated, int frostOreCount,
                              boolean hasSacredSpringWater, boolean hasFrozenHeart,
                              boolean fishingRodSpawned) {
+        int clamped = Math.max(0, Math.min(stage, MAX_STAGE));
+        int legacyInvestigation = clamped >= 6 ? INVESTIGATION_COMPLETE : INVESTIGATION_NOT_STARTED;
+        restoreState(stage, slimesDefeated, frostOreCount,
+            hasSacredSpringWater, hasFrozenHeart, fishingRodSpawned, legacyInvestigation);
+    }
+
+    /**
+     * Restores full saved quest stage, investigation sub-stage, partial counters, and ice-world
+     * quest flags safely.
+     */
+    public void restoreState(int stage, int slimesDefeated, int frostOreCount,
+                             boolean hasSacredSpringWater, boolean hasFrozenHeart,
+                             boolean fishingRodSpawned, int villageInvestigationStage) {
         int clampedStage = Math.max(0, Math.min(stage, MAX_STAGE));
         int clampedSlimes = Math.max(0, Math.min(slimesDefeated, REQUIRED_SLIMES));
+        this.earlyVillageSlimeKills.clear();
+        this.earlyUntrackedVillageSlimes = 0;
         if (clampedStage < 3) {
             this.slimesDefeated = 0;
         } else if (clampedStage == 3) {
@@ -105,6 +174,15 @@ public class QuestManager {
             }
         } else {
             this.slimesDefeated = REQUIRED_SLIMES;
+        }
+
+        if (clampedStage < 6) {
+            this.villageInvestigationStage = INVESTIGATION_NOT_STARTED;
+        } else if (clampedStage >= 7) {
+            this.villageInvestigationStage = INVESTIGATION_COMPLETE;
+        } else {
+            this.villageInvestigationStage = Math.max(INVESTIGATION_NOT_STARTED,
+                Math.min(villageInvestigationStage, MAX_INVESTIGATION_STAGE));
         }
 
         int clampedOres = Math.max(0, Math.min(frostOreCount, REQUIRED_FROST_ORE));
@@ -132,13 +210,22 @@ public class QuestManager {
     }
 
     public String getQuestTitle() {
-        if (currentStage == 0) return "Meet the Village Chief";
+        if (currentStage == 0) return "Speak to the Chief";
         if (currentStage == 1) return "Gather Soothing Herbs";
         if (currentStage == 2) return "Meet the Hunter";
         if (currentStage == 3) return "Defeat the Slimes";
         if (currentStage == 4) return "Report to the Hunter";
-        if (currentStage == 5) return "Pick up the Rusty Sword";
-        if (currentStage == 6) return "Enter the Ancient Forest";
+        if (currentStage == 5) return "Claim the Rusty Sword";
+        if (currentStage == 6) {
+            return switch (villageInvestigationStage) {
+                case INVESTIGATION_NOT_STARTED -> "Consult the Monk";
+                case INVESTIGATION_VISIT_HUT -> "Visit the Elder's Hut";
+                case INVESTIGATION_TALK_ELDER -> "Speak with the Elder";
+                case INVESTIGATION_COLLECT_SAMPLE -> "Take the Bedside Sample";
+                case INVESTIGATION_RETURN_TO_MONK -> "Deliver the Sample";
+                default -> "Enter the Ancient Forest";
+            };
+        }
         if (currentStage == 7) return "Secrets of the Forest";
         if (currentStage == 8) return "The Three Relics";
         if (currentStage == 9) return "The Golden Key";
@@ -158,7 +245,7 @@ public class QuestManager {
 
     public String getQuestObjective() {
         return switch (currentStage) {
-            case 0 -> "Go meet the Village Chief to receive instructions.";
+            case 0 -> "Walk south from the oasis well and press E to speak with the Chief.";
             case 1 -> {
                 int count = 0;
                 if (player != null) {
@@ -167,13 +254,26 @@ public class QuestManager {
                         count = inv.getItemCount(Item.Type.SOOTHING_HERB);
                     }
                 }
-                yield "Gather 5 Soothing Herbs (Gathered: " + count + "/5).";
+                yield "Collect 5 Soothing Herbs around the oasis and southern grounds (Gathered: " + count + "/5).";
             }
-            case 2 -> "Go to the cabin at the edge of the village and meet the Hunter.";
-            case 3 -> "Defeat 4 Slimes in the village (Defeated: " + slimesDefeated + "/4).";
-            case 4 -> "Go back and report to the Hunter.";
-            case 5 -> "Pick up the rusty sword near the Hunter.";
-            case 6 -> "Enter the Ancient Forest to investigate its secrets.";
+            case 2 -> "Meet the Hunter at his camp in the southeast corner of the village.";
+            case 3 -> "Defeat 4 Slimes in the southwest clearing of the village (Defeated: " + slimesDefeated + "/4).";
+            case 4 -> "Return to the Hunter at his camp in the southeast.";
+            case 5 -> "Press E to pick up the Rusty Sword and collect the Jungle Pass beside the Hunter.";
+            case 6 -> switch (villageInvestigationStage) {
+                case INVESTIGATION_NOT_STARTED ->
+                    "Speak with the Monk in the northeast corner of the village.";
+                case INVESTIGATION_VISIT_HUT ->
+                    "Enter the wooden hut west of the Chief.";
+                case INVESTIGATION_TALK_ELDER ->
+                    "Press E to talk to the sick Elder inside the wooden hut.";
+                case INVESTIGATION_COLLECT_SAMPLE ->
+                    "Collect the Elder's bedside sample vial by the red bed inside the hut.";
+                case INVESTIGATION_RETURN_TO_MONK ->
+                    "Bring the bedside sample back to the Monk in the northeast.";
+                default ->
+                    "Use the Jungle Pass at the south exit to enter the Ancient Forest and seek the Forest Spirit.";
+            };
             case 7 -> "Meet the Forest Spirit to talk.";
             case 8 -> {
                 int count = 0;
@@ -203,19 +303,73 @@ public class QuestManager {
         };
     }
 
+    /**
+     * Checks whether a portal transition out of VILLAGE is blocked. Returns a readable ASCII
+     * guidance banner if blocked, or null if allowed. Preserves N1's north shard gate while
+     * gating south departure on exact rusty sword progression (stage >= 6), completed stage-6
+     * desert investigation, and the Jungle Pass.
+     */
+    public String checkVillageExitGate(MapAsset currentMap, MapAsset targetMap, Entity player) {
+        if (currentMap != MapAsset.VILLAGE || targetMap == null) {
+            return null;
+        }
+        Inventory inventory = player != null ? Inventory.MAPPER.get(player) : null;
+        if (targetMap == MapAsset.JUNGLEMAP1) {
+            boolean hasJunglePass = inventory != null && inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY) > 0;
+            if (!hasJunglePass) {
+                if (currentStage >= 5) {
+                    return "[RED]Pick up the Jungle Pass beside the Hunter first![]";
+                }
+                return "[RED]South trail locked. Speak with the Chief and Hunter first![]";
+            }
+            if (currentStage < 6) {
+                if (currentStage == 5) {
+                    return "[YELLOW]Press E for the Rusty Sword and consult the Monk first![]";
+                }
+                return "[YELLOW]Help the Chief and Hunter before heading south![]";
+            }
+            if (currentStage == 6 && villageInvestigationStage < INVESTIGATION_COMPLETE) {
+                if (villageInvestigationStage == INVESTIGATION_NOT_STARTED) {
+                    return "[YELLOW]Consult the Monk in the northeast before heading south![]";
+                }
+                if (villageInvestigationStage == INVESTIGATION_RETURN_TO_MONK) {
+                    return "[YELLOW]Deliver the bedside sample to the Monk first![]";
+                }
+                return "[YELLOW]Inspect the Elder's hut for the Monk before leaving![]";
+            }
+            return null;
+        }
+        if (targetMap == MapAsset.ICEMAP1) {
+            boolean hasShard = inventory != null && inventory.getItemCount(Item.Type.MAGIC_SHARD) > 0;
+            if (currentStage >= 12 && hasShard) {
+                return null;
+            }
+            if (hasShard && currentStage < 12) {
+                return "[RED]Report to the Village Chief before entering the Ice Land![]";
+            }
+            return "[RED]Requires: Magic Shard![]";
+        }
+        return null;
+    }
+
     public void checkWeaponPickup(Entity player) {
         this.player = player;
         if (currentStage == 5 && player != null) {
             CombatState cs = CombatState.MAPPER.get(player);
             if (cs != null && cs.getUnlockedWeapons().contains(Weapon.RUSTY_SWORD)) {
                 setStage(6);
-                showFloating("[RAINBOW]Got new quest![]");
+                showFloating("[YELLOW]Consult the Monk in the northeast![]");
             }
         }
     }
 
     public void checkMapEnter(String mapName, Entity player) {
         this.player = player;
+        if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_VISIT_HUT
+            && "VILLAGE_HOUSE".equalsIgnoreCase(mapName)) {
+            setVillageInvestigationStage(INVESTIGATION_TALK_ELDER);
+            showFloating("[YELLOW]Speak with the Elder inside (press E)![]");
+        }
         if (currentStage == 6 && "JUNGLEMAP1".equalsIgnoreCase(mapName)) {
             setStage(7);
             showFloating("[RAINBOW]Got new quest![]");
@@ -265,12 +419,22 @@ public class QuestManager {
 
     /**
      * Runs post-restore quest continuity checks when loading into or entering a map:
-     * stage-5 exact rusty sword check, stage-11 pre-owned magic shard recovery,
-     * map entry transitions, unclaimed dynamic reward recovery without duplication,
-     * and HUD refresh.
+     * timed-respawn early slime sync, stage-5 exact rusty sword check, stage-6 bedside sample
+     * recovery, stage-11 pre-owned magic shard recovery, map entry transitions, unclaimed dynamic
+     * reward recovery without duplication, and HUD refresh.
      */
     public void onEnterMap(String mapName, Entity player) {
         this.player = player;
+        this.currentMapName = mapName != null ? mapName : "";
+        this.earlyUntrackedVillageSlimes = 0;
+        pruneEarlyVillageSlimeKills(true);
+
+        if ("VILLAGE".equalsIgnoreCase(mapName) && currentStage < 3 && configurator != null) {
+            for (String slimeId : configurator.getRespawningVillageSlimeIds()) {
+                this.earlyVillageSlimeKills.put(slimeId, Boolean.TRUE);
+            }
+        }
+
         checkWeaponPickup(player);
         checkMagicShardPickup(player);
         checkMapEnter(mapName, player);
@@ -284,6 +448,10 @@ public class QuestManager {
                 if (currentStage >= 11) {
                     Entity chiefEntity = configurator.findNpcByName("truong_lang");
                     ensureUnclaimedMagicShard(chiefEntity, player);
+                }
+            } else if ("VILLAGE_HOUSE".equalsIgnoreCase(mapName)) {
+                if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_COLLECT_SAMPLE) {
+                    ensureElderBedsideSample(player);
                 }
             } else if ("JUNGLEMAP1".equalsIgnoreCase(mapName)) {
                 if (currentStage == 9) {
@@ -304,6 +472,45 @@ public class QuestManager {
         }
 
         updateQuestHUD();
+    }
+
+    private void ensureElderBedsideSample(Entity player) {
+        if (configurator == null || currentStage != 6
+            || villageInvestigationStage != INVESTIGATION_COLLECT_SAMPLE) {
+            return;
+        }
+        if (configurator.hasItemOfType(Item.Type.ELDER_SAMPLE)) {
+            return;
+        }
+        float sampleX = 7.0f;
+        float sampleY = 5.5f;
+        Entity elder = configurator.findNpcByName("Old Man");
+        if (elder != null) {
+            Transform elderT = Transform.MAPPER.get(elder);
+            if (elderT != null) {
+                sampleX = elderT.getPosition().x + 3.0f;
+                sampleY = elderT.getPosition().y - 0.5f;
+            }
+        } else if (player != null) {
+            Transform playerT = Transform.MAPPER.get(player);
+            if (playerT != null) {
+                sampleX = playerT.getPosition().x + 1.5f;
+                sampleY = playerT.getPosition().y;
+            }
+        }
+        configurator.spawnElderSample(sampleX, sampleY);
+    }
+
+    /**
+     * Advances the stage-6 investigation from sample collection to Monk delivery ONLY when the
+     * Elder's actual bedside sample vial is collected. Ordinary healing potions never call this.
+     */
+    public void onElderSampleCollected(Entity player) {
+        this.player = player;
+        if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_COLLECT_SAMPLE) {
+            setVillageInvestigationStage(INVESTIGATION_RETURN_TO_MONK);
+            showFloating("[GOLD]Collected bedside sample. Return to the Monk![]");
+        }
     }
 
     private void ensureUnclaimedHunterRewards(Entity hunterEntity, Entity player) {
@@ -401,10 +608,6 @@ public class QuestManager {
         }
     }
 
-    public void checkPotionPickup(Entity player) {
-        // Potion pickup is not a quest stage in the native campaign; kept for compatibility.
-    }
-
     public void checkGoldKeyPickup(Entity player) {
         this.player = player;
         if (currentStage == 9) {
@@ -419,21 +622,75 @@ public class QuestManager {
             updateQuestHUD();
             Inventory inv = Inventory.MAPPER.get(player);
             if (inv != null && inv.getItemCount(Item.Type.SOOTHING_HERB) >= 5) {
-                showFloating("[RAINBOW]Got 5 herbs![]");
+                showFloating("[YELLOW]All 5 herbs found. Return to the Chief![]");
             }
         }
     }
 
+    public void onEntityRespawned(String entityId) {
+        if (entityId != null && !entityId.isBlank()) {
+            earlyVillageSlimeKills.remove(entityId);
+        }
+    }
+
     public void onSlimeDefeated() {
+        onSlimeDefeated(null, false);
+    }
+
+    public void onSlimeDefeated(String entityId, boolean timedRespawn) {
+        if (currentStage < 3) {
+            if ("VILLAGE".equalsIgnoreCase(currentMapName)) {
+                if (entityId != null && !entityId.isBlank()) {
+                    earlyVillageSlimeKills.put(entityId, timedRespawn);
+                } else {
+                    earlyUntrackedVillageSlimes = Math.min(REQUIRED_SLIMES, earlyUntrackedVillageSlimes + 1);
+                }
+            }
+            return;
+        }
         if (currentStage == 3) {
-            slimesDefeated++;
+            slimesDefeated = Math.min(REQUIRED_SLIMES, slimesDefeated + 1);
             updateQuestHUD();
-            showFloating("[RAINBOW]Slime: " + slimesDefeated + "/4[]");
             if (slimesDefeated >= REQUIRED_SLIMES) {
                 setStage(4);
-                showFloating("[RAINBOW]Defeated 4 Slimes![]");
+                showFloating("[YELLOW]All 4 slimes cleared. Report to the Hunter![]");
+            } else {
+                showFloating("[RED]Slimes: " + slimesDefeated + "/4[]");
             }
         }
+    }
+
+    private void pruneEarlyVillageSlimeKills(boolean dropUntimedOnMapLoad) {
+        Iterator<Map.Entry<String, Boolean>> it = earlyVillageSlimeKills.entrySet().iterator();
+        while (it.hasNext()) {
+            Map.Entry<String, Boolean> entry = it.next();
+            boolean timed = Boolean.TRUE.equals(entry.getValue());
+            if (timed) {
+                if (!RespawnState.getInstance().isRespawning(entry.getKey())) {
+                    it.remove();
+                }
+            } else if (dropUntimedOnMapLoad) {
+                it.remove();
+            }
+        }
+    }
+
+    private int consumeEarlyVillageSlimeKills() {
+        if (!"VILLAGE".equalsIgnoreCase(currentMapName)) {
+            earlyVillageSlimeKills.clear();
+            earlyUntrackedVillageSlimes = 0;
+            return 0;
+        }
+        pruneEarlyVillageSlimeKills(false);
+        if (configurator != null) {
+            for (String slimeId : configurator.getRespawningVillageSlimeIds()) {
+                earlyVillageSlimeKills.put(slimeId, Boolean.TRUE);
+            }
+        }
+        int total = Math.min(REQUIRED_SLIMES, earlyVillageSlimeKills.size() + earlyUntrackedVillageSlimes);
+        earlyVillageSlimeKills.clear();
+        earlyUntrackedVillageSlimes = 0;
+        return total;
     }
 
     public void onSnowSpriteDefeated(float x, float y) {
@@ -494,6 +751,12 @@ public class QuestManager {
             handleChief(npc, npcEntity, player);
         } else if ("tho_san".equalsIgnoreCase(npc.getName())) {
             handleHunter(npc, npcEntity, player);
+        } else if ("Monk".equalsIgnoreCase(npc.getName())) {
+            handleMonk(npc, npcEntity, player);
+        } else if ("Old Man".equalsIgnoreCase(npc.getName())) {
+            handleElder(npc, npcEntity, player);
+        } else if ("villager".equalsIgnoreCase(npc.getName()) || "MinhBeo".equalsIgnoreCase(npc.getName())) {
+            handleVillager(npc);
         } else if ("black_smith".equalsIgnoreCase(npc.getName())) {
             handleBlacksmith(npc, npcEntity, player);
         } else if ("fisher_man".equalsIgnoreCase(npc.getName())) {
@@ -506,20 +769,19 @@ public class QuestManager {
     private void handleChief(Npc npc, Entity npcEntity, Entity player) {
         if (currentStage == 0) {
             npc.setDialogue(new String[]{
-                "[IDLE]Ah, you're finally here... Look at them, this strange disease is consuming our village day by day.",
-                "[IDLE]The only antidote lies deep within the Dark Dungeon, but that place has been sealed away for centuries.",
-                "[IDLE]Before you leave, there is a small favor I must ask.",
-                "[IDLE]Please help me gather 5 Soothing Herbs from the south so I can brew some medicine to help the sick hold on."
+                "[IDLE]Thank goodness you arrived. A wasting sickness is killing our oasis, and victims fade away in days.",
+                "[IDLE]Every victim fell ill after wandering near the sealed dungeon entrance.",
+                "[IDLE]First, gather 5 Soothing Herbs around the oasis edge and southern grounds so I can ease their pain."
             });
             setStage(1);
-            showFloating("[RAINBOW]Got new quest![]");
+            showFloating("[YELLOW]Gather 5 Soothing Herbs![]");
         } else if (currentStage == 1) {
             Inventory inv = Inventory.MAPPER.get(player);
             int herbCount = inv != null ? inv.getItemCount(Item.Type.SOOTHING_HERB) : 0;
             if (herbCount >= 5) {
                 npc.setDialogue(new String[]{
-                    "[IDLE]Excellent, this will buy everyone a few more days. Now, to enter the Ancient Forest without getting lost, you will need a map.",
-                    "[IDLE]Head to the cabin at the edge of the village and meet the Hunter. I've already asked him to prepare a Parchment Map for you."
+                    "[IDLE]Thank you. These herbs calm the fever, yet they only buy our people a few more days.",
+                    "[IDLE]Visit the Hunter at his camp in the southeast. He tracked the sickness and holds the Jungle Pass."
                 });
                 if (inv != null) {
                     inv.removeItem(Item.Type.SOOTHING_HERB, 5);
@@ -528,40 +790,46 @@ public class QuestManager {
                 if (viewModel != null && inv != null) {
                     viewModel.updateInventory(inv);
                 }
-                showFloating("[RAINBOW]Got new quest![]");
+                showFloating("[YELLOW]Meet the Hunter in the southeast![]");
             } else {
                 npc.setDialogue(new String[]{
-                    "[IDLE]Before you leave, there is a small favor I must ask.",
-                    "[IDLE]Please help me gather 5 Soothing Herbs from the south so I can brew some medicine to help the sick hold on."
+                    "[IDLE]You have " + herbCount + "/5 Soothing Herbs. Search the southern grounds and the northeast edge."
                 });
             }
         } else if (currentStage == 2) {
             npc.setDialogue(new String[]{
-                "[IDLE]Head to the cabin at the edge of the village and meet the Hunter. I've already asked him to prepare a Parchment Map for you."
+                "[IDLE]Visit the Hunter at his camp in the southeast. He holds the Jungle Pass for the southern forest."
             });
         } else if (currentStage == 3) {
             npc.setDialogue(new String[]{
-                "[IDLE]Help the Hunter by defeating the slimes in the forest so he can trust your strength."
+                "[IDLE]Help the Hunter clear the slimes in the southwest clearing of the village so he trusts your strength."
             });
         } else if (currentStage == 4 || currentStage == 5) {
             npc.setDialogue(new String[]{
-                "[IDLE]Now that you have the map, prepare yourself and enter the Ancient Forest to investigate its secrets."
+                "[IDLE]Speak with the Hunter in the southeast camp to claim his Rusty Sword and the Jungle Pass."
             });
         } else if (currentStage == 6) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Enter the forest to investigate its secrets."
-            });
+            if (villageInvestigationStage < INVESTIGATION_COMPLETE) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Our herbs only buy time. Consult the Monk in the northeast and inspect the wooden hut west of me."
+                });
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Our herbs only slow the sickness. A rare cure ingredient lies deep inside the sealed dungeon.",
+                    "[IDLE]Take the Jungle Pass south into the Ancient Forest and seek the Forest Spirit for the Golden Key."
+                });
+            }
         } else if (currentStage == 7) {
             npc.setDialogue(new String[]{
-                "[IDLE]Find and meet the Forest Spirit in the forest."
+                "[IDLE]Find and meet the Forest Spirit in the Ancient Forest south of the village."
             });
         } else if (currentStage == 8) {
             npc.setDialogue(new String[]{
-                "[IDLE]Find all 3 relics following the instructions of the 3 stone tablets."
+                "[IDLE]Pass the Forest Spirit's three trials and gather the Coin, Silver Cup, and Silver Key."
             });
         } else if (currentStage == 9) {
             npc.setDialogue(new String[]{
-                "[IDLE]Pick up the Golden Key and bring it back here."
+                "[IDLE]Pick up the Golden Key from the Forest Spirit and bring it back here."
             });
         } else if (currentStage == 10) {
             Inventory inv = Inventory.MAPPER.get(player);
@@ -647,29 +915,51 @@ public class QuestManager {
     private void handleHunter(Npc npc, Entity npcEntity, Entity player) {
         if (currentStage < 2) {
             npc.setDialogue(new String[]{
-                "[IDLE]Hello! I am the Hunter. Is there something you need?"
+                "[IDLE]I am the Hunter. Everyone wasting away here walked near the sealed dungeon entrance.",
+                "[IDLE]Speak with the Chief south of the well first. He needs herbs before I clear you for the trails."
             });
         } else if (currentStage == 2) {
-            npc.setDialogue(new String[]{
-                "[IDLE]The Chief told me about your plan. You intend to venture into the Ancient Forest all by yourself?",
-                "[IDLE]That place has become treacherous lately. One careless mistake, and it'll cost you your life.",
-                "[IDLE]Here is your map. However, you must first destroy some slimes in the forest to prove your strength"
-            });
-            slimesDefeated = 0;
-            setStage(3);
-            showFloating("[RAINBOW]Got new quest![]");
+            int priorKills = consumeEarlyVillageSlimeKills();
+            if (priorKills >= REQUIRED_SLIMES) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]The Chief sent you? Every victim wandered too close to the sealed dungeon entrance.",
+                    "[IDLE]I hold the Jungle Pass for the southern forest, where the Forest Spirit guards the Golden Key.",
+                    "[IDLE]You already cleared all 4 slimes in the southwest clearing! Speak with me again to claim your gear."
+                });
+                slimesDefeated = REQUIRED_SLIMES;
+                setStage(4);
+                showFloating("[YELLOW]All 4 slimes cleared. Speak with the Hunter![]");
+            } else if (priorKills > 0) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]The Chief sent you? Every victim wandered too close to the sealed dungeon entrance.",
+                    "[IDLE]I hold the Jungle Pass for the southern forest, where the Forest Spirit guards the Golden Key.",
+                    "[IDLE]I saw you already cleared " + priorKills + "/4 slimes nearby. Finish the rest in the southwest clearing."
+                });
+                slimesDefeated = priorKills;
+                setStage(3);
+                showFloating("[YELLOW]Finish the slimes (" + slimesDefeated + "/4 cleared)![]");
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]The Chief sent you? Every victim wandered too close to the sealed dungeon entrance.",
+                    "[IDLE]I hold the Jungle Pass for the southern forest, where the Forest Spirit guards the Golden Key.",
+                    "[IDLE]Prove you can survive first. Clear the 4 slimes in the southwest clearing of the village."
+                });
+                slimesDefeated = 0;
+                setStage(3);
+                showFloating("[YELLOW]Defeat 4 slimes in the southwest clearing![]");
+            }
         } else if (currentStage == 3) {
             npc.setDialogue(new String[]{
-                "[IDLE]Here is your map. However, you must first destroy some slimes in the forest to prove your strength (Defeated: " + slimesDefeated + "/4)."
+                "[IDLE]Clear the 4 slimes in the southwest clearing of the village first (Defeated: " + slimesDefeated + "/4)."
             });
         } else if (currentStage == 4) {
             npc.setDialogue(new String[]{
-                "[IDLE]Not bad. But look at you, going into battle empty-handed like that? You'll become wolf bait before you even reach the forest edge",
-                "[IDLE]This is a rusty sword I used in my youth. It’s old, but it still gets the job done. Take it, along with these wound ointments.",
-                "[IDLE]Keep your wits about you, young man."
+                "[IDLE]Well fought. Going past the oasis empty handed will still get you killed.",
+                "[IDLE]Take these 2 healing potions. Press E beside my Rusty Sword and collect the Jungle Pass right here.",
+                "[IDLE]The Jungle Pass opens only the southern forest trail, not the dungeon seal. Consult the Monk northeast next."
             });
 
-            // Give wound ointments (represented by 2 health potions)
+            // Native Hunter reward: 2 ordinary health potions
             Inventory inv = Inventory.MAPPER.get(player);
             if (inv != null) {
                 inv.addItem(Item.Type.POTION_HEALTH, 2);
@@ -681,9 +971,105 @@ public class QuestManager {
             setStage(5);
             checkWeaponPickup(player);
             ensureUnclaimedHunterRewards(npcEntity, player);
+        } else if (currentStage == 5) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Press E beside my Rusty Sword and pick up the Jungle Pass here, then consult the Monk in the northeast."
+            });
+            ensureUnclaimedHunterRewards(npcEntity, player);
+        } else if (currentStage == 6 && villageInvestigationStage < INVESTIGATION_COMPLETE) {
+            npc.setDialogue(new String[]{
+                "[IDLE]The Jungle Pass opens only the southern forest trail. Report to the Monk in the northeast first."
+            });
+            ensureUnclaimedHunterRewards(npcEntity, player);
         } else {
             npc.setDialogue(new String[]{
-                "[IDLE]Keep your wits about you, young man."
+                "[IDLE]Head south into the Ancient Forest, pass the Forest Spirit's three trials, and claim the Golden Key."
+            });
+        }
+    }
+
+    private void handleMonk(Npc npc, Entity npcEntity, Entity player) {
+        if (currentStage <= 5) {
+            npc.setDialogue(new String[]{
+                "[IDLE]I am studying this wasting plague. Oasis herbs only buy time and never cure it.",
+                "[IDLE]Help the Chief and earn the Hunter's Rusty Sword first, then return to me."
+            });
+        } else if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_NOT_STARTED) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Good, you have a blade and the Hunter's trust. We must confirm what causes this fatal sickness.",
+                "[IDLE]An Elder who approached the sealed dungeon entrance rests in the wooden hut west of the Chief.",
+                "[IDLE]Visit him and bring back his bedside sample vial so I can study it."
+            });
+            setVillageInvestigationStage(INVESTIGATION_VISIT_HUT);
+            showFloating("[YELLOW]Enter the wooden hut west of the Chief![]");
+        } else if (currentStage == 6 && villageInvestigationStage < INVESTIGATION_RETURN_TO_MONK) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Visit the Elder inside the wooden hut west of the Chief and bring me his bedside sample vial."
+            });
+        } else if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_RETURN_TO_MONK) {
+            npc.setDialogue(new String[]{
+                "[IDLE]This bedside sample confirms it. Oasis herbs only buy time and cannot stop the wasting.",
+                "[IDLE]A true cure requires a rare ingredient hidden deep inside the sealed dungeon.",
+                "[IDLE]Use your Jungle Pass at the south exit, pass the Forest Spirit's three trials for the Golden Key, then report to the Chief."
+            });
+            setVillageInvestigationStage(INVESTIGATION_COMPLETE);
+            showFloating("[GOLD]Cure clue found! Head south into the Ancient Forest![]");
+        } else if (currentStage == 6) {
+            npc.setDialogue(new String[]{
+                "[IDLE]The rare cure ingredient lies inside the sealed dungeon. The Jungle Pass opens only the forest trail.",
+                "[IDLE]Head south into the Ancient Forest, pass the Spirit's three trials for the Golden Key, then report to the Chief."
+            });
+        } else if (currentStage <= 10) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Seek the Forest Spirit south of the oasis and pass the three trials to earn the Golden Key."
+            });
+        } else if (currentStage <= 12) {
+            npc.setDialogue(new String[]{
+                "[IDLE]The Chief holds the Magic Shard for the northern portal. Seek stronger gear in the Ice Land before entering the dungeon."
+            });
+        } else {
+            npc.setDialogue(new String[]{
+                "[IDLE]Prepare well in the Ice Land and bring back the rare cure ingredient from the sealed dungeon."
+            });
+        }
+    }
+
+    private void handleElder(Npc npc, Entity npcEntity, Entity player) {
+        if (currentStage < 6 || (currentStage == 6 && villageInvestigationStage < INVESTIGATION_TALK_ELDER)) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Cough... I grew weak after approaching the sealed dungeon entrance. Herbs only buy me time.",
+                "[IDLE]Speak with the Chief, the Hunter, and the Monk outside first."
+            });
+        } else if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_TALK_ELDER) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Cough... I walked too close to the sealed dungeon entrance, and my strength fades every day.",
+                "[IDLE]The Chief's herbs only buy time. I left a bedside sample vial by the red bed for the Monk to test.",
+                "[IDLE]Please take that bedside sample to the Monk in the northeast so he can find the true cure."
+            });
+            setVillageInvestigationStage(INVESTIGATION_COLLECT_SAMPLE);
+            ensureElderBedsideSample(player);
+            showFloating("[YELLOW]Collect the bedside sample vial by the bed![]");
+        } else if (currentStage == 6 && villageInvestigationStage == INVESTIGATION_COLLECT_SAMPLE) {
+            npc.setDialogue(new String[]{
+                "[IDLE]My bedside sample vial is right beside the red bed. Collect it and bring it to the Monk."
+            });
+            ensureElderBedsideSample(player);
+        } else {
+            npc.setDialogue(new String[]{
+                "[IDLE]Thank you for taking my sample to the Monk. Find the rare cure ingredient inside the sealed dungeon."
+            });
+        }
+    }
+
+    private void handleVillager(Npc npc) {
+        if (!isVillageInvestigationComplete()) {
+            npc.setDialogue(new String[]{
+                "[IDLE]My neighbors grew weak and began wasting away after approaching the sealed dungeon entrance.",
+                "[IDLE]The Chief's herbs calm their fever for a night, yet they never truly recover."
+            });
+        } else {
+            npc.setDialogue(new String[]{
+                "[IDLE]Please hurry south into the Ancient Forest. Only the rare cure ingredient inside the sealed dungeon can save us."
             });
         }
     }

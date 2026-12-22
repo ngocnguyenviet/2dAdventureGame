@@ -122,6 +122,11 @@ public class DeadSystem extends IteratingSystem {
                 return;
             }
 
+            Respawnable respawnable = entity.getComponent(Respawnable.class);
+            if (respawnable != null) {
+                RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
+            }
+
             if (isGiantBlueSamurai(tiled)) {
                 removeStoneBlockGates();
                 Transform transform = Transform.MAPPER.get(entity);
@@ -130,7 +135,9 @@ public class DeadSystem extends IteratingSystem {
                 }
             }
             if (tiled != null && tiled.getTileId() == SLIME_TILE_ID) {
-                QuestManager.INSTANCE.onSlimeDefeated();
+                String slimeId = respawnable != null ? respawnable.getEntityId() : null;
+                boolean timedRespawn = respawnable != null && respawnable.getRespawnTimeSec() != 0f;
+                QuestManager.INSTANCE.onSlimeDefeated(slimeId, timedRespawn);
             }
             if (tiled != null && tiled.getTileId() == SNOW_SPRITE_TILE_ID) {
                 Transform transform = Transform.MAPPER.get(entity);
@@ -140,11 +147,6 @@ public class DeadSystem extends IteratingSystem {
                         transform.getPosition().y
                     );
                 }
-            }
-
-            Respawnable respawnable = entity.getComponent(Respawnable.class);
-            if (respawnable != null) {
-                RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
             }
 
             toRemove.add(entity);

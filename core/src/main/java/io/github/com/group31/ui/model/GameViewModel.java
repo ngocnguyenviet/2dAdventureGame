@@ -188,6 +188,19 @@ public class GameViewModel extends ViewModel {
         this.propertyChangeSupport.firePropertyChange(FLOATING_TEXT, null, this.floatingText);
     }
 
+    /** Clears any active top-center notification banner across map or screen transitions. */
+    public void clearFloatingText() {
+        Map.Entry<Vector2, String> prev = this.floatingText;
+        this.floatingText = null;
+        if (prev != null) {
+            this.propertyChangeSupport.firePropertyChange(FLOATING_TEXT, prev, null);
+        }
+    }
+
+    public Map.Entry<Vector2, String> getFloatingText() {
+        return floatingText;
+    }
+
     // ── Inventory ────────────────────────────────────────────────────────────
 
     public int getPotions() { return potions; }

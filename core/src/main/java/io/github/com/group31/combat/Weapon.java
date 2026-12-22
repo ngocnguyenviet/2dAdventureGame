@@ -9,20 +9,20 @@ public enum Weapon {
 
     // -- Cận chiến (Melee) --
     FIST(
-        "Đấm", Style.MELEE,
+        "Fist", Style.MELEE,
         1f, 0.4f,
         null, null,
         null
     ),
     SWORD(
-        "Kiếm", Style.MELEE,
+        "Sword", Style.MELEE,
         2f, 0.45f,
         "weapon_sword/weapon_sword",
         "weapon_sword/sprite_in_hand",
         null
     ),
     RUSTY_SWORD(
-        "Kiếm gỉ sét", Style.MELEE,
+        "Rusty Sword", Style.MELEE,
         1.5f, 0.45f,
         "weapon_rusty_sword/weapon_rusty_sword",
         "weapon_rusty_sword/sprite_in_hand",
@@ -31,14 +31,14 @@ public enum Weapon {
 
     // -- Đánh xa (Ranged) --
     BOW(
-        "Cung tên", Style.RANGED,
+        "Bow", Style.RANGED,
         1.5f, 0.6f,
         "weapon_bow/weapon_bow",
         null,                          // Cung không có sprite in-hand riêng
         ProjectileType.ARROW
     ),
     MAGIC_WAND(
-        "Trượng phép", Style.RANGED,
+        "Magic Wand", Style.RANGED,
         2.5f, 0.8f,
         "weapon_magicWand/weapon_magicWand",
         "weapon_magicWand/sprite_in_hand",

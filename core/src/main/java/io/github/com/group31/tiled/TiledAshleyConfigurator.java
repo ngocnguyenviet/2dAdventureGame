@@ -324,15 +324,19 @@ public class TiledAshleyConfigurator {
                 facesetPath = tile.getProperties().get("faceset", null, String.class);
             }
             if ((facesetPath == null || facesetPath.isBlank()) && Gdx.files != null) {
+                String normalized = npcName.toLowerCase().replace(' ', '_');
                 String candidatePath1 = "ui/npc_faceset/" + npcName.toLowerCase() + ".png";
-                String candidatePath2 = "ui/npc_faceset/" + npcName + ".png";
-                String candidatePath3 = "ui/npc_faceset/" + npcName + "_faceset.png";
+                String candidatePath2 = "ui/npc_faceset/" + normalized + ".png";
+                String candidatePath3 = "ui/npc_faceset/" + npcName + ".png";
+                String candidatePath4 = "ui/npc_faceset/" + npcName + "_faceset.png";
                 if (Gdx.files.internal(candidatePath1).exists()) {
                     facesetPath = candidatePath1;
                 } else if (Gdx.files.internal(candidatePath2).exists()) {
                     facesetPath = candidatePath2;
                 } else if (Gdx.files.internal(candidatePath3).exists()) {
                     facesetPath = candidatePath3;
+                } else if (Gdx.files.internal(candidatePath4).exists()) {
+                    facesetPath = candidatePath4;
                 }
             }
             if (facesetPath != null && facesetPath.isBlank()) {
@@ -572,21 +576,30 @@ public class TiledAshleyConfigurator {
             entity.add(new Experience(0f, 1, 100f));
             entity.add(new Inventory());
             entity.add(new CombatState());
-
-            Transform transform = Transform.MAPPER.get(entity);
-            if (transform != null) {
-                float px = transform.getPosition().x;
-                float py = transform.getPosition().y;
-
-                MapAsset asset = currentMap != null ? currentMap.getProperties().get("mapAsset", MapAsset.class) : null;
-                if (asset == MapAsset.VILLAGE_HOUSE) {
-                    spawnPotion(px + 2f, py);
-                }
-            }
         }
     }
 
-    private void spawnPotion(float x, float y) {
+    /**
+     * Returns unique IDs of village slimes (objects.tsx local tile 9) currently suppressed
+     * on active respawn timers so early village kills stay accurate across reloads.
+     */
+    public List<String> getRespawningVillageSlimeIds() {
+        List<String> result = new ArrayList<>();
+        MapAsset mapAsset = currentMap != null ? currentMap.getProperties().get("mapAsset", MapAsset.class) : null;
+        if (mapAsset != MapAsset.VILLAGE) {
+            return result;
+        }
+        for (Map.Entry<String, TiledMapTileMapObject> entry : currentMapObjects.entrySet()) {
+            TiledMapTileMapObject obj = entry.getValue();
+            if (obj != null && obj.getTile() != null && getLocalTileId(obj.getTile()) == 9
+                && RespawnState.getInstance().isRespawning(entry.getKey())) {
+                result.add(entry.getKey());
+            }
+        }
+        return result;
+    }
+
+    public void spawnElderSample(float x, float y) {
         Entity itemEntity = this.engine.createEntity();
 
         float size = 0.5f;
@@ -624,7 +637,7 @@ public class TiledAshleyConfigurator {
         shape.dispose();
 
         itemEntity.add(new Physic(body, new Vector2(body.getPosition())));
-        itemEntity.add(new Item(Item.Type.POTION_HEALTH, 1f, SoundAsset.PICKUP));
+        itemEntity.add(new Item(Item.Type.ELDER_SAMPLE, 1f, SoundAsset.PICKUP));
 
         this.engine.addEntity(itemEntity);
     }
@@ -980,6 +993,7 @@ public class TiledAshleyConfigurator {
             case HEIRLOOM_FISHING_ROD -> SoundAsset.PICKUP;
             case SACRED_SPRING_WATER -> SoundAsset.PICKUP;
             case FROZEN_HEART        -> SoundAsset.PICKUP;
+            case ELDER_SAMPLE        -> SoundAsset.PICKUP;
         };
 
         entity.add(new Item(type, 1f, sound));

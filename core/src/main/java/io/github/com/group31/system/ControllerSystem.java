@@ -584,7 +584,7 @@ public class ControllerSystem extends IteratingSystem {
             if (transform != null) {
                 float x = transform.getPosition().x + transform.getSize().x * 0.5f;
                 float y = transform.getPosition().y + transform.getSize().y;
-                viewModel.showFloatingText("[GREEN]+" + (int) POTION_HEAL_AMOUNT + " HP[]", x, y);
+                viewModel.showFloatingText("[GREEN]Healed " + (int) POTION_HEAL_AMOUNT + " HP![]", x, y);
             }
         } else if (type == Item.Type.HEART_CONTAINER) {
             float oldMax = life.getMaxLife();
@@ -599,7 +599,7 @@ public class ControllerSystem extends IteratingSystem {
             if (transform != null) {
                 float x = transform.getPosition().x + transform.getSize().x * 0.5f;
                 float y = transform.getPosition().y + transform.getSize().y;
-                viewModel.showFloatingText("[RED]Max HP + 4![]", x, y);
+                viewModel.showFloatingText("[RED]Max HP up 4![]", x, y);
             }
         } else {
             return;
@@ -761,7 +761,7 @@ public class ControllerSystem extends IteratingSystem {
                     if (unlocked != null) {
                         boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
                         if (newlyUnlocked) {
-                            viewModel.showFloatingText("[YELLOW]Received: " + unlocked.displayName + "![]",
+                            viewModel.showFloatingText("[YELLOW]Acquired " + unlocked.displayName + "![]",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                         } else {
                             viewModel.showFloatingText("Already have " + unlocked.displayName + "!",
@@ -924,23 +924,24 @@ public class ControllerSystem extends IteratingSystem {
         }
 
         // Normalize display name for UI
-        if ("black_smith".equalsIgnoreCase(displayName)) {
-            displayName = "Blacksmith";
-        } else if ("fisher_man".equalsIgnoreCase(displayName)) {
-            displayName = "Fisherman";
-        } else if ("tho_san".equalsIgnoreCase(displayName)) {
-            displayName = "Hunter";
-        } else if ("truong_lang".equalsIgnoreCase(displayName)) {
-            displayName = "Village Chief";
-        } else if ("monk".equalsIgnoreCase(displayName)) {
-            displayName = "Monk";
-        } else if ("old man".equalsIgnoreCase(displayName)) {
-            displayName = "Old Man";
-        } else if ("forest_spirit".equalsIgnoreCase(displayName)) {
-            displayName = "Forest Spirit";
-        }
+        displayName = displaySpeakerName(displayName);
 
         viewModel.showDialogue(displayName, cleanLine, facesetPath);
+    }
+
+    public static String displaySpeakerName(String npcName) {
+        if (npcName == null || npcName.isBlank()) {
+            return "Villager";
+        }
+        if ("black_smith".equalsIgnoreCase(npcName)) return "Blacksmith";
+        if ("fisher_man".equalsIgnoreCase(npcName)) return "Fisherman";
+        if ("tho_san".equalsIgnoreCase(npcName)) return "Hunter";
+        if ("truong_lang".equalsIgnoreCase(npcName)) return "Village Chief";
+        if ("monk".equalsIgnoreCase(npcName)) return "Monk";
+        if ("old man".equalsIgnoreCase(npcName)) return "Elder";
+        if ("villager".equalsIgnoreCase(npcName) || "minhbeo".equalsIgnoreCase(npcName)) return "Villager";
+        if ("forest_spirit".equalsIgnoreCase(npcName)) return "Forest Spirit";
+        return npcName.replace('_', ' ');
     }
 
     // =========================================================================

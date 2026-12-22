@@ -47,6 +47,7 @@ public class SaveService {
     public static final int MAX_ITEM_COUNT = 999_999;
     public static final int MAX_QUEST_STAGE = 20;
     public static final int MAX_SLIMES_DEFEATED = 4;
+    public static final int MAX_VILLAGE_INVESTIGATION_STAGE = 5;
     public static final int MAX_FROST_ORE_COUNT = 5;
     public static final int MAX_RESPAWN_ENTRIES = 10_000;
     public static final int MAX_RESPAWN_KEY_LENGTH = 128;
@@ -59,7 +60,7 @@ public class SaveService {
         "playerSilverKeys", "playerSoothingHerbs", "playerJungleMapKeys",
         "playerSilverCups", "playerHeartContainers", "playerLaurelLeaves", "playerMagicShards",
         "playerFrostOres", "playerFishingRods", "playerSacredWaters", "playerFrozenHearts",
-        "questStage", "slimesDefeated", "unlockedWeapons", "currentWeaponIndex",
+        "questStage", "slimesDefeated", "villageInvestigationStage", "unlockedWeapons", "currentWeaponIndex",
         "respawnTimes", "frostOreCount", "hasSacredSpringWater", "hasFrozenHeart", "fishingRodSpawned"
     );
 
@@ -320,6 +321,13 @@ public class SaveService {
 
             data.questStage = readOptionalIntOrZero(root, "questStage");
             data.slimesDefeated = readOptionalIntOrZero(root, "slimesDefeated");
+            Integer investigation = readOptionalInt(root, "villageInvestigationStage");
+            if (investigation != null) {
+                data.villageInvestigationStage = investigation;
+                data.hasVillageInvestigationStage = true;
+            } else {
+                data.hasVillageInvestigationStage = false;
+            }
             data.currentWeaponIndex = readOptionalIntOrZero(root, "currentWeaponIndex");
             data.unlockedWeapons = readWeaponList(root.get("unlockedWeapons"));
             data.respawnTimes = readRespawnTimes(root.get("respawnTimes"));
@@ -401,6 +409,17 @@ public class SaveService {
         data.questStage = clampInt(data.questStage, 0, MAX_QUEST_STAGE);
         data.slimesDefeated = clampInt(data.slimesDefeated, 0, MAX_SLIMES_DEFEATED);
         data.frostOreCount = clampInt(data.frostOreCount, 0, MAX_FROST_ORE_COUNT);
+        if (data.questStage < 6) {
+            data.villageInvestigationStage = 0;
+        } else if (data.questStage >= 7) {
+            data.villageInvestigationStage = MAX_VILLAGE_INVESTIGATION_STAGE;
+        } else if (!data.hasVillageInvestigationStage) {
+            // Native legacy stage-6 save without investigation field continues unhindered.
+            data.villageInvestigationStage = MAX_VILLAGE_INVESTIGATION_STAGE;
+        } else {
+            data.villageInvestigationStage = clampInt(
+                data.villageInvestigationStage, 0, MAX_VILLAGE_INVESTIGATION_STAGE);
+        }
 
         Map<String, Long> normalizedRespawns = new LinkedHashMap<>();
         if (data.respawnTimes != null) {
@@ -477,6 +496,8 @@ public class SaveService {
         copy.playerFrozenHearts = src.playerFrozenHearts;
         copy.questStage = src.questStage;
         copy.slimesDefeated = src.slimesDefeated;
+        copy.villageInvestigationStage = src.villageInvestigationStage;
+        copy.hasVillageInvestigationStage = true;
         copy.unlockedWeapons = src.unlockedWeapons != null ? new ArrayList<>(src.unlockedWeapons) : null;
         copy.currentWeaponIndex = src.currentWeaponIndex;
         copy.respawnTimes = src.respawnTimes != null ? new HashMap<>(src.respawnTimes) : new HashMap<>();
@@ -625,6 +646,7 @@ public class SaveService {
         writer.name("playerFrozenHearts").value(data.playerFrozenHearts);
         writer.name("questStage").value(data.questStage);
         writer.name("slimesDefeated").value(data.slimesDefeated);
+        writer.name("villageInvestigationStage").value(data.villageInvestigationStage);
         writer.array("unlockedWeapons");
         for (String w : data.unlockedWeapons) {
             writer.value(w);

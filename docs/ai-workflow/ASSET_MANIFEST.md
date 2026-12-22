@@ -8,7 +8,7 @@ N2 uses the village art below and the existing single-frame RGBA portraits `ui/n
 
 ## Original campaign sources
 
-Campaign sources checked for D1, relative to assets/. Both existing RGBA images were inspected visually. Integration is pending runtime review.
+Campaign sources checked for D1, relative to assets/. Both existing RGBA images were inspected visually. N2 verified the integration in the packaged game on NamPhong. See [village](namphong/n2/start.png), [hut](namphong/n2/hut.png) and [return landing](namphong/n2/exit.png).
 
 | Asset | Geometry | Role |
 |---|---|---|

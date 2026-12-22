@@ -65,7 +65,7 @@ public class ItemSystem extends IteratingSystem {
                         float x = t.getPosition().x + t.getSize().x * 0.5f;
                         float y = t.getPosition().y + t.getSize().y;
                         viewModel.showFloatingText(
-                            "[RAINBOW]Received: " + unlocked.displayName + "![]", x, y);
+                            "[YELLOW]Acquired " + unlocked.displayName + "![]", x, y);
                     }
                     if (audioService != null) {
                         audioService.playSound(item.getPickupSound());
@@ -81,13 +81,22 @@ public class ItemSystem extends IteratingSystem {
             return;
         }
 
+        // --- Elder's bedside sample (distinct from ordinary healing potions) ---
+        if (type == Item.Type.ELDER_SAMPLE) {
+            QuestManager.INSTANCE.onElderSampleCollected(collector);
+            if (audioService != null) {
+                audioService.playSound(item.getPickupSound());
+            }
+            registerRespawn(entity);
+            toRemove.add(entity);
+            return;
+        }
+
         // --- Regular & quest item pickup ---
         Inventory inventory = Inventory.MAPPER.get(collector);
         if (inventory != null) {
             inventory.addItem(type, 1);
-            if (type == Item.Type.POTION_HEALTH) {
-                QuestManager.INSTANCE.checkPotionPickup(collector);
-            } else if (type == Item.Type.SOOTHING_HERB) {
+            if (type == Item.Type.SOOTHING_HERB) {
                 QuestManager.INSTANCE.checkHerbPickup(collector);
             } else if (type == Item.Type.GOLD_KEY) {
                 QuestManager.INSTANCE.checkGoldKeyPickup(collector);
@@ -96,7 +105,7 @@ public class ItemSystem extends IteratingSystem {
                 if (t != null && viewModel != null) {
                     float x = t.getPosition().x + t.getSize().x * 0.5f;
                     float y = t.getPosition().y + t.getSize().y;
-                    viewModel.showFloatingText("[RAINBOW]Received: Jungle Pass![]", x, y);
+                    viewModel.showFloatingText("[GOLD]Acquired Jungle Pass![]", x, y);
                 }
             } else if (type == Item.Type.FROST_IRON_ORE) {
                 QuestManager.INSTANCE.checkFrostOrePickup(collector);

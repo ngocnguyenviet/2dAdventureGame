@@ -35,7 +35,9 @@ public class Item implements Component {
         FROST_IRON_ORE,
         HEIRLOOM_FISHING_ROD,
         SACRED_SPRING_WATER,
-        FROZEN_HEART
+        FROZEN_HEART,
+        // Village investigation bedside sample (distinct from ordinary POTION_HEALTH)
+        ELDER_SAMPLE
     }
 
     private final Type type;

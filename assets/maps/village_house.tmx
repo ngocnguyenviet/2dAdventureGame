@@ -1,39 +1,53 @@
-<?xml version='1.0' encoding='utf-8'?>
+<?xml version="1.0" encoding="UTF-8"?>
 <map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="12" height="10" tilewidth="16" tileheight="16" infinite="0" nextlayerid="6" nextobjectid="4">
- <tileset firstgid="1" source="TilesetFloor.tsx" />
- <tileset firstgid="573" source="TilesetInteriorFloor.tsx" />
- <tileset firstgid="947" source="TilesetElement.tsx" />
- <tileset firstgid="1187" source="TilesetHouse.tsx" />
- <tileset firstgid="1946" source="TilesetNature.tsx" />
- <tileset firstgid="2450" source="Tree.tsx" />
- <tileset firstgid="2454" source="objects.tsx" />
- <tileset firstgid="2478" source="TilesetField.tsx" />
- <tileset firstgid="2553" source="Combined3.tsx" />
+ <tileset firstgid="1" source="TilesetFloor.tsx"/>
+ <tileset firstgid="573" source="TilesetInteriorFloor.tsx"/>
+ <tileset firstgid="947" source="TilesetElement.tsx"/>
+ <tileset firstgid="1187" source="TilesetHouse.tsx"/>
+ <tileset firstgid="1946" source="TilesetNature.tsx"/>
+ <tileset firstgid="2450" source="Tree.tsx"/>
+ <tileset firstgid="2454" source="objects.tsx"/>
+ <tileset firstgid="2498" source="TilesetField.tsx"/>
+ <tileset firstgid="2573" source="Combined3.tsx"/>
+ <tileset firstgid="2685" source="tileset_bed.tsx"/>
  <layer id="1" name="background" width="12" height="10">
-  <data encoding="base64" compression="zlib">eJyzZWJgsB3FwxYDAO0VHYk=</data>
+  <data encoding="base64" compression="zlib">
+   eJwLYWJgCKExtgViOwLYHkl9MBFmhlJJvQcQewKxF5Hq44A4HogTiFRfAsSlQFyGR30mEGch4etAfBNNLBuP394C8XsccgCuwyrE
+  </data>
  </layer>
  <layer id="2" name="obstacle" width="12" height="10">
-  <data encoding="base64" compression="zlib">eJxbzMLAsJgEfJhEDNJDLFg8qp4o9egYnzwAZasg0Q==</data>
+  <data encoding="base64" compression="zlib">
+   eJyTZ2VgkCcRP2IhDitC1XOxMTBwAzEhAFNPLBip6tExsjw6BgDugw6Q
+  </data>
+ </layer>
+ <layer id="5" name="decor" width="12" height="10">
+  <properties>
+   <property name="collision" type="bool" value="false"/>
+  </properties>
+  <data encoding="base64" compression="zlib">
+   eJxjYBhYsJyLgWEFF/HqtwLVbiNB/WGg2iMkqB9uAABC3wR+
+  </data>
  </layer>
  <objectgroup id="3" name="trigger">
   <object id="1" name="portal_trigger" x="80" y="144" width="32" height="16">
    <properties>
-    <property name="targetMap" value="VILLAGE" />
-    <property name="targetX" type="float" value="496" />
-    <property name="targetY" type="float" value="176" />
+    <property name="targetMap" value="VILLAGE"/>
+    <property name="targetX" type="float" value="520"/>
+    <property name="targetY" type="float" value="224"/>
    </properties>
   </object>
  </objectgroup>
  <objectgroup id="4" name="objects">
   <object id="2" name="Player" gid="2455" x="96" y="96" width="32" height="32">
    <properties>
-    <property name="camFollow" type="bool" value="true" />
-    <property name="controller" type="bool" value="true" />
+    <property name="camFollow" type="bool" value="true"/>
+    <property name="controller" type="bool" value="true"/>
    </properties>
   </object>
   <object id="3" name="Old Man" gid="2464" x="64" y="64" width="32" height="32">
    <properties>
-    <property name="npcName" value="Old Man" />
+    <property name="faceset" value="ui/npc_faceset/old_man.png"/>
+    <property name="npcName" value="Old Man"/>
    </properties>
   </object>
  </objectgroup>
