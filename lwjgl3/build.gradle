@@ -17,8 +17,15 @@ apply plugin: 'io.github.fourlastor.construo'
 
 
 import io.github.fourlastor.construo.Target
+import java.util.zip.ZipFile
 
 sourceSets.main.resources.srcDirs += [ rootProject.file('assets').path ]
+sourceSets.main.resources.exclude rootProject.ext.excludedSavePatterns
+sourceSets.main.resources.exclude '**/assets.txt'
+
+processResources {
+  from(rootProject.tasks.named('generateAssetList'))
+}
 mainClassName = 'io.github.com.group31.lwjgl3.Lwjgl3Launcher'
 application.setMainClass(mainClassName)
 eclipse.project.name = appName + '-lwjgl3'
@@ -62,6 +69,7 @@ jar {
   from { configurations.runtimeClasspath.collect { it.isDirectory() ? it : zipTree(it) } }
 // these "exclude" lines remove some unnecessary duplicate files in the output JAR.
   exclude('META-INF/INDEX.LIST', 'META-INF/*.SF', 'META-INF/*.DSA', 'META-INF/*.RSA')
+  exclude(rootProject.ext.excludedSavePatterns)
   dependencies {
     exclude('META-INF/INDEX.LIST', 'META-INF/maven/**')
   }
@@ -161,6 +169,70 @@ construo {
 // Equivalent to the jar task; here for compatibility with gdx-setup.
 tasks.register('dist') {
   dependsOn 'jar'
+}
+
+tasks.register('verifyPackaging') {
+  group = 'verification'
+  description = 'Verifies JAR assets.txt and entries match eligible source assets without leaking local saves.'
+  dependsOn tasks.named('jar')
+
+  def jarFileProvider = tasks.named('jar').flatMap { it.archiveFile }
+  def assetsDir = rootProject.layout.projectDirectory.dir('assets')
+  def excludedSaves = rootProject.ext.excludedSavePatterns
+  def eligibleAssetTree = rootProject.fileTree(assetsDir) {
+    exclude '**/assets.txt'
+    exclude excludedSaves
+  }
+
+  inputs.file(jarFileProvider)
+  inputs.files(eligibleAssetTree).withPathSensitivity(PathSensitivity.RELATIVE)
+
+  doLast {
+    def assetsRoot = assetsDir.asFile.toPath()
+    def expected = eligibleAssetTree.files
+      .collect { assetsRoot.relativize(it.toPath()).toString().replace(File.separatorChar, '/' as char) }
+      .sort()
+    if (expected.isEmpty()) {
+      throw new GradleException("No eligible assets found under ${assetsRoot}")
+    }
+    def expectedText = expected.join('\n') + '\n'
+
+    def jarFile = jarFileProvider.get().asFile
+    def jarEntries = new HashSet<String>()
+    new ZipFile(jarFile).withCloseable { zip ->
+      zip.entries().each { e -> if (!e.directory) jarEntries.add(e.name) }
+      def listEntry = zip.getEntry('assets.txt')
+      if (listEntry == null) {
+        throw new GradleException("Missing assets.txt in ${jarFile.name}")
+      }
+      def actualText = zip.getInputStream(listEntry).withCloseable { it.getText('UTF-8') }
+      if (actualText != expectedText) {
+        def listed = actualText.readLines()
+        def missing = expected - listed
+        def extra = listed - expected
+        throw new GradleException("JAR assets.txt mismatch (missing=${missing.take(10)}, extra=${extra.take(10)})")
+      }
+    }
+
+    def missingInJar = expected.findAll { !jarEntries.contains(it) }
+    if (missingInJar) {
+      throw new GradleException("Eligible assets missing from JAR: ${missingInJar.take(10)}")
+    }
+
+    def leakedSaves = []
+    zipTree(jarFile).matching { include excludedSaves }.visit { details ->
+      if (!details.directory) leakedSaves.add(details.path)
+    }
+    if (leakedSaves) {
+      throw new GradleException("Excluded save files leaked into JAR: ${leakedSaves.sort().take(10)}")
+    }
+
+    logger.lifecycle("verifyPackaging: OK (${expected.size()} eligible assets matched in JAR and assets.txt, 0 leaked saves)")
+  }
+}
+
+tasks.named('check') {
+  dependsOn tasks.named('verifyPackaging')
 }
 
 distributions {
