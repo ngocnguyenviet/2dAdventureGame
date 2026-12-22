@@ -1,0 +1,68 @@
+1120x630
+NPC Monk (47.583313,37.5)/32x32/0,0
+NPC villager (40.6875,37.71875)/32x32/0,0
+NPC tho_san (46.46875,5.90625)/16x16/358,14
+NPC truong_lang (34.5625,31.78125)/16x16/422,178
+MAP VILLAGE pins=8 pos=(47.0,24.0) size=121.0,101.0 textures=68 err=0
+MAP VILLAGE pins=8 pos=(47.0,24.0) size=121.0,101.0 textures=68 err=0
+NPC Old Man (4.0,6.0)/32x32/0,0
+MAP VILLAGE_HOUSE pins=3 pos=(48.0,25.0) size=120.0,100.0 textures=66 err=0
+MAP VILLAGE_HOUSE pins=3 pos=(48.0,25.0) size=120.0,100.0 textures=66 err=0
+MAP JUNGLEMAP1 pins=4 pos=(39.0,36.0) size=138.0,77.0 textures=61 err=0
+MAP JUNGLEMAP1 pins=4 pos=(39.0,36.0) size=138.0,77.0 textures=61 err=0
+MAP JUNGLEMAP2 pins=3 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP2 pins=3 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP3 pins=2 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP3 pins=2 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+NPC FighterWhite (16.114563,6.677062)/32x32/282,298
+MAP ICEMAP1 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=69 err=0
+MAP ICEMAP1 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=69 err=0
+NPC fisher_man (13.015375,7.081312)/16x16/0,0
+MAP ICEMAP2 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=68 err=0
+MAP ICEMAP2 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=68 err=0
+NPC black_smith (21.0795,13.2745)/16x16/0,0
+MAP ICEMAP3 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=65 err=0
+MAP ICEMAP3 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=65 err=0
+MAP DUNGEONMAP2 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP2 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP4 pins=3 pos=(58.0,25.0) size=100.0,100.0 textures=63 err=0
+MAP DUNGEONMAP4 pins=3 pos=(58.0,25.0) size=100.0,100.0 textures=63 err=0
+MAP DUNGEONMAP1 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=62 err=0
+MAP DUNGEONMAP1 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=62 err=0
+MAP DUNGEONMAP3 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP3 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+PASS 12 maps [truong_lang, fisher_man, villager, FighterWhite, Old Man, black_smith, Monk, tho_san]
+800x800
+NPC Monk (47.583313,37.5)/32x32/0,0
+NPC villager (40.6875,37.71875)/32x32/0,0
+NPC tho_san (46.46875,5.90625)/16x16/358,14
+NPC truong_lang (34.5625,31.78125)/16x16/422,178
+MAP VILLAGE pins=8 pos=(47.0,24.0) size=121.0,101.0 textures=68 err=0
+MAP VILLAGE pins=8 pos=(47.0,24.0) size=121.0,101.0 textures=68 err=0
+NPC Old Man (4.0,6.0)/32x32/0,0
+MAP VILLAGE_HOUSE pins=3 pos=(48.0,25.0) size=120.0,100.0 textures=66 err=0
+MAP VILLAGE_HOUSE pins=3 pos=(48.0,25.0) size=120.0,100.0 textures=66 err=0
+MAP JUNGLEMAP1 pins=4 pos=(39.0,36.0) size=138.0,77.0 textures=61 err=0
+MAP JUNGLEMAP1 pins=4 pos=(39.0,36.0) size=138.0,77.0 textures=61 err=0
+MAP JUNGLEMAP2 pins=3 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP2 pins=3 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP3 pins=2 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+MAP JUNGLEMAP3 pins=2 pos=(39.0,36.0) size=138.0,77.0 textures=60 err=0
+NPC FighterWhite (16.114563,6.677062)/32x32/282,298
+MAP ICEMAP1 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=69 err=0
+MAP ICEMAP1 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=69 err=0
+NPC fisher_man (13.015375,7.081312)/16x16/0,0
+MAP ICEMAP2 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=68 err=0
+MAP ICEMAP2 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=68 err=0
+NPC black_smith (21.0795,13.2745)/16x16/0,0
+MAP ICEMAP3 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=65 err=0
+MAP ICEMAP3 pins=4 pos=(39.0,29.0) size=138.0,92.0 textures=65 err=0
+MAP DUNGEONMAP2 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP2 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP4 pins=3 pos=(58.0,25.0) size=100.0,100.0 textures=63 err=0
+MAP DUNGEONMAP4 pins=3 pos=(58.0,25.0) size=100.0,100.0 textures=63 err=0
+MAP DUNGEONMAP1 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=62 err=0
+MAP DUNGEONMAP1 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=62 err=0
+MAP DUNGEONMAP3 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+MAP DUNGEONMAP3 pins=3 pos=(39.0,29.0) size=138.0,92.0 textures=63 err=0
+PASS 12 maps [truong_lang, fisher_man, villager, FighterWhite, Old Man, black_smith, Monk, tho_san]

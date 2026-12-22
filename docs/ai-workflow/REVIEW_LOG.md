@@ -1,5 +1,13 @@
 # Independent review log
 
+## Stationary NPCs and area map · APPROVED · 2026-12-23
+
+Codex High in the existing fallback session. Separate review pass on 3c54492 against 78fd373. Tasks task_3ad05d9954bc and task_c8b7bb4a9eeb. Inspected the Tiled object configuration, indexed atlas and preserved alternate drawing, GameScreen, RenderSystem, GameView, MapOverview, ControllerSystem, controls and both regression suites. Static poses use original 32×32 tiles, with the alternate Monk source byte-identical under its new name. Terrain is cached on first use and released when switching maps or disposing the renderer. Player markers pass hover through to nearby exits and NPCs.
+
+Rebuilt with bash gradlew --no-daemon build test :lwjgl3:dist --rerun-tasks. Passed 17,150 combat, 554 movement and 5,759 quest/save assertions. All 164 packaged assets match, no bundled save, clean diff. Existing unchecked UI and Gradle deprecation warnings remain.
+
+[Desktop checks](namphong/map/checks.txt) used isolated saves, simulated keyboard and pointer events and Linux LWJGL3 with null audio. At 1120×630 and 800×800, each of the 12 levels passed Tab, I, Q, Tab, close, reopen and Escape checks with stable texture counts between samples and zero sampled GL errors. Verified the cached map identity in the second run. Eight named NPCs kept stable positions and regions, including [Monk in dialogue](namphong/map/monk.png). Inspected [overlapping player and NPC](namphong/map/oasis.png), [forest exit](namphong/map/forest.png), [letterboxed Ice Land](namphong/map/ice-square.png) and [maze](namphong/map/maze.png). Exit pins show portal destinations regardless of quest locks. Each panel displays the current area and regional index.
+
 ## W1-R and integrated campaign · APPROVED · 2026-12-23
 
 Codex GPT-6.3 Astra High reviewed 92fbb852bec8bb160b2419b48de16aa9049e406e against a968523 in a separate pass of the fallback session. Tasks task_46978be60530 and task_23cc38c360c9. A fresh Codex terminal had timed out during hook review. No settings changed.
