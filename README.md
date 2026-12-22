@@ -72,6 +72,12 @@ graph TD
 
 ---
 
+## The village fever
+
+Talk to the Chief in the desert village. Follow the Hunter, the Monk and the Elder to investigate the fever before taking the southern trail. Read the stone tables in the three forest clearings to assemble the dungeon key. In Ice Land, look for the trainer, fisherman and blacksmith. Bring the key and the Glacial Blade to the dungeon, recover the cure and return to the Monk.
+
+Use E to collect a weapon and V to equip it. Space swings a blade, fires an arrow along your facing direction or casts a fireball toward a nearby enemy. [Weapon motion preview](docs/ai-workflow/namphong/w1/motion.gif)
+
 ## 🎮 Controls
 
 | Action | Key |

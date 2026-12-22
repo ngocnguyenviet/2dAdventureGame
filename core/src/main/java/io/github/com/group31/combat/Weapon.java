@@ -15,7 +15,7 @@ public enum Weapon {
         null
     ),
     SWORD(
-        "Sword", Style.MELEE,
+        "Glacial Blade", Style.MELEE,
         2f, 0.45f,
         "weapon_sword/weapon_sword",
         "weapon_sword/sprite_in_hand",
@@ -34,7 +34,7 @@ public enum Weapon {
         "Bow", Style.RANGED,
         1.5f, 0.6f,
         "weapon_bow/weapon_bow",
-        null,                          // Cung không có sprite in-hand riêng
+        "weapon_bow/weapon_bow",
         ProjectileType.ARROW
     ),
     MAGIC_WAND(

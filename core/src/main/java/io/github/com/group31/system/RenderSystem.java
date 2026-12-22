@@ -16,7 +16,10 @@ import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.utils.Disposable;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import io.github.com.group31.GdxGame;
+import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Dead;
+import io.github.com.group31.component.Facing;
+import io.github.com.group31.component.Projectile;
 import io.github.com.group31.component.Graphic;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Player;
@@ -102,19 +105,28 @@ public class RenderSystem extends SortedIteratingSystem implements Disposable {
         float width = region.getRegionWidth() * GdxGame.UNIT_SCALE;
         float height = region.getRegionHeight() * GdxGame.UNIT_SCALE;
 
+        boolean equipped = weaponHandSystem != null && CombatState.MAPPER.has(entity) && Facing.MAPPER.has(entity);
+        boolean behind = equipped && Facing.MAPPER.get(entity).getDirection() == Facing.FacingDirection.UP;
         batch.setColor(graphic.getColor());
+        if (behind) weaponHandSystem.drawWeapon(entity, whiteRegion);
+        float x = position.x, y = position.y;
+        if (Projectile.MAPPER.has(entity)) {
+            // Physics places the projectile origin at the center of its sensor.
+            x -= width * .5f;
+            y -= height * .5f;
+        }
         batch.draw(
             region,
-            position.x - (1f - scaling.x) * width * 0.5f,
-            position.y - (1f - scaling.y) * height * 0.5f,
+            x - (1f - scaling.x) * width * 0.5f,
+            y - (1f - scaling.y) * height * 0.5f,
             width * 0.5f, height * 0.5f,
             width, height,
             scaling.x, scaling.y,
             transform.getRotationDeg()
         );
 
-        if (weaponHandSystem != null) {
-            weaponHandSystem.drawWeapon(entity, deltaTime);
+        if (equipped && !behind) {
+            weaponHandSystem.drawWeapon(entity, whiteRegion);
         }
 
         // Draw health bar for non-player entities with Life component that are not dead

@@ -3,9 +3,15 @@ package io.github.com.group31.system;
 import com.badlogic.ashley.core.Entity;
 import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.systems.IteratingSystem;
+import com.badlogic.gdx.graphics.g2d.Animation;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.utils.Array;
+import io.github.com.group31.asset.AssetService;
+import io.github.com.group31.asset.AtlasAsset;
+import io.github.com.group31.combat.Weapon.ProjectileType;
+import io.github.com.group31.component.Graphic;
 import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Projectile;
 
@@ -19,8 +25,16 @@ public class ProjectileSystem extends IteratingSystem {
 
     private final Array<Entity> toRemove = new Array<>();
 
+    private final AssetService assets;
+    private Animation<TextureRegion> fireball;
+
     public ProjectileSystem() {
+        this(null);
+    }
+
+    public ProjectileSystem(AssetService assets) {
         super(Family.all(Projectile.class, Physic.class).get());
+        this.assets = assets;
     }
 
     @Override
@@ -47,6 +61,17 @@ public class ProjectileSystem extends IteratingSystem {
         if (proj.isExpired()) {
             toRemove.add(entity);
             return;
+        }
+
+        if (assets != null && proj.getType() == ProjectileType.FIREBALL && Graphic.MAPPER.has(entity)) {
+            if (fireball == null) {
+                var frames = assets.get(AtlasAsset.OBJECTS).findRegions(ProjectileType.FIREBALL.atlasKey);
+                if (frames.notEmpty()) fireball = new Animation<>(1f / 16f, frames, Animation.PlayMode.LOOP);
+            }
+            if (fireball != null) {
+                float elapsed = proj.getType().maxLifeTime - proj.getLifeTime();
+                Graphic.MAPPER.get(entity).setRegion(fireball.getKeyFrame(elapsed));
+            }
         }
 
         // Đảm bảo Box2D body luôn giữ đúng vận tốc bay

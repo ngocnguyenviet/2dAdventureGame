@@ -28,11 +28,12 @@ Orca dispatch ctx_5ba2719c01e1 timed out before receiving its brief. Released th
 | N3I-R · task_fce90206f173 | APPROVED | Codex High | 22,393 checks, legacy stage 20 and 12 loads, wand kill and dungeon arrival. See namphong/n3i. |
 | E1 · task_8ddeb07c7e19 | APPROVED | Codex GPT-6.3 Astra High | Dungeon victory and village cure from 2563aa8. |
 | E1-R · task_9e3bbae8cbc9 | APPROVED | Codex High | 22,407 assertions, all four north gates and one-time reward, cured village after Continue. See namphong/e1. |
-| W1 | PENDING | Codex High | Weapon interactions after E1-R. |
+| W1 · task_46978be60530 | REVIEW | Codex High | Weapon motion and projectile origin from a968523. |
+| W1-R · task_23cc38c360c9 | IN_PROGRESS | Codex High | Review animation, combat, visuals and gameplay. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
 
-## Repository cleanup and original campaign
+## Repository cleanup and original campaign (historical snapshot)
 
 Run `run_9ad425f4d4a4` starts from a990753 on improve-libgdx-game. The owner requested a cleanup and GitHub publication before new features. The SSH push dry run succeeded for this branch. The default main branch is outside the publishing scope.
 

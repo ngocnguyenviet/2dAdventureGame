@@ -1,182 +1,110 @@
 package io.github.com.group31.system;
 
-import com.badlogic.ashley.core.*;
+import com.badlogic.ashley.core.Entity;
+import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.systems.IteratingSystem;
 import com.badlogic.gdx.graphics.g2d.Batch;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
-import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion;
-import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
-import com.badlogic.gdx.math.Vector2;
-import com.badlogic.gdx.utils.Array;
-import io.github.com.group31.asset.*;
+import com.badlogic.gdx.math.MathUtils;
+import io.github.com.group31.GdxGame;
+import io.github.com.group31.asset.AssetService;
+import io.github.com.group31.asset.AtlasAsset;
 import io.github.com.group31.combat.Weapon;
-import io.github.com.group31.component.*;
-import io.github.com.group31.component.Facing.FacingDirection;
+import io.github.com.group31.combat.WeaponPose;
+import io.github.com.group31.component.Animation2D;
 import io.github.com.group31.component.Animation2D.AnimationType;
+import io.github.com.group31.component.Attack;
+import io.github.com.group31.component.CombatState;
+import io.github.com.group31.component.Dead;
+import io.github.com.group31.component.Facing;
+import io.github.com.group31.component.Move;
+import io.github.com.group31.component.Transform;
 
 public class WeaponHandSystem extends IteratingSystem {
-
-    // Offset sprite vũ khí tính từ góc dưới-trái nhân vật (đơn vị tile = 1f)
-    private static final float WEAPON_SIZE = 1f;
-    private static final float FRAME_DURATION = 1 / 8f;
-
     private final Batch batch;
-    private final AssetService assetService;
+    private final AssetService assets;
+    private final TextureRegion[] hands = new TextureRegion[Weapon.values().length];
+    private final TextureRegion[] drops = new TextureRegion[hands.length];
+    private TextureAtlas atlas;
 
-    // Offset theo hướng mặt (x, y) tính theo tile unit
-    private static final Vector2 OFF_RIGHT = new Vector2( 0.5f, 0.0f);
-    private static final Vector2 OFF_LEFT  = new Vector2(-0.5f, 0.0f);
-    private static final Vector2 OFF_UP    = new Vector2( 0.0f, 0.5f);
-    private static final Vector2 OFF_DOWN  = new Vector2( 0.0f,-0.3f);
-
-    // stateTime theo từng entity — dùng entity id làm key (hoặc dùng Map<Entity, Float>)
-    private final java.util.Map<Entity, float[]> stateTimeMap = new java.util.WeakHashMap<>();
-
-    public WeaponHandSystem(Batch batch, AssetService assetService) {
-        super(Family.all(CombatState.class, Transform.class, Facing.class, Animation2D.class).get());
+    public WeaponHandSystem(Batch batch, AssetService assets) {
+        super(Family.all(CombatState.class, Transform.class, Facing.class, Animation2D.class, Attack.class).get());
         this.batch = batch;
-        this.assetService = assetService;
-    }
-
-    @Override
-    public void update(float deltaTime) {
-        // Do nothing - rendering is orchestrated by RenderSystem to ensure correct Z-ordering and batch state
+        this.assets = assets;
     }
 
     @Override
     protected void processEntity(Entity entity, float deltaTime) {
-        // Handled in drawWeapon
+        CombatState state = CombatState.MAPPER.get(entity);
+        AnimationType type = Animation2D.MAPPER.get(entity).getType();
+        Move move = Move.MAPPER.get(entity);
+        boolean hidden = Dead.MAPPER.has(entity) || type == AnimationType.ROLL || (move != null && move.isDashing());
+        state.pose.update(state, Attack.MAPPER.get(entity), Facing.MAPPER.get(entity).getDirection(),
+            type == AnimationType.WALK, hidden, deltaTime);
     }
 
-    public void drawWeapon(Entity entity, float deltaTime) {
-        CombatState cs = CombatState.MAPPER.get(entity);
-        if (cs == null) return;
-        Weapon weapon = cs.getCurrentWeapon();
-
-        // FIST không có sprite → bỏ qua
-        if (weapon.inHandAtlasKey == null) return;
-
-        Transform transform = Transform.MAPPER.get(entity);
-        Facing facing = Facing.MAPPER.get(entity);
-        if (facing == null) return;
-        FacingDirection dir = facing.getDirection();
-
-        Animation2D anim2d = Animation2D.MAPPER.get(entity);
-        if (anim2d == null) return;
-
-        // Lấy animation frame tương ứng hướng + trạng thái đánh
-        Attack attack = Attack.MAPPER.get(entity);
-        boolean isAttacking = anim2d.getType() == AnimationType.ATTACK
-            && (attack == null || !weapon.isMelee() || attack.isMeleeAttack());
-        TextureRegion frame = getWeaponFrame(entity, weapon, dir, isAttacking, deltaTime);
-        if (frame == null) return;
-
-        // Lấy stateTime đã được cập nhật bởi getWeaponFrame
-        float[] st = stateTimeMap.computeIfAbsent(entity, e -> new float[]{0f});
-        float stateTime = st[0];
-
-        // Tính vị trí vẽ & origin (handle/chuôi kiếm làm tâm quay)
-        Vector2 pos = transform.getPosition();
-        Vector2 size = transform.getSize();
-        Vector2 offset = getOffset(dir);
-
-        // Đặt tâm xoay (origin) ở phần chuôi/cạnh dưới của ô gạch chứa vũ khí
-        float originX = WEAPON_SIZE * 0.5f;
-        float originY = WEAPON_SIZE * 0.15f;
-
-        // Căn chỉnh sao cho tâm xoay trùng khớp với vị trí tay (pos + size * 0.5 + offset)
-        float drawX = pos.x + size.x * 0.5f + offset.x - originX;
-        float drawY = pos.y + size.y * 0.5f + offset.y - originY;
-
-        // Tính toán góc xoay (rotation) dựa theo hướng mặt và trạng thái chém
-        float rotation = 0f;
-        switch (dir) {
-            case RIGHT:
-                rotation = -45f; // Nghiêng 45 độ về phía trước bên phải
-                break;
-            case LEFT:
-                rotation = 45f;  // Nghiêng 45 độ về phía trước bên trái
-                break;
-            case UP:
-                rotation = 15f;  // Nghiêng nhẹ sang phải khi đi lên
-                break;
-            case DOWN:
-                rotation = -135f; // Chúc xuống dưới
-                break;
-        }
-
-        // Hiệu ứng vung vũ khí (swing animation) khi đang đánh
-        if (isAttacking) {
-            // Tốc độ vung chém dựa trên tiến trình thời gian của đòn đánh
-            float attackProgress = Math.min(1f, stateTime / 0.25f);
-            switch (dir) {
-                case RIGHT:
-                    // Chém từ trên xuống dưới
-                    rotation = -15f - attackProgress * 120f;
-                    break;
-                case LEFT:
-                    // Chém từ trên xuống dưới (phía bên trái)
-                    rotation = 15f + attackProgress * 120f;
-                    break;
-                case UP:
-                    // Vung ngang trên đầu
-                    rotation = -60f + attackProgress * 120f;
-                    break;
-                case DOWN:
-                    // Vung ngang dưới chân
-                    rotation = -120f - attackProgress * 120f;
-                    break;
+    public void drawWeapon(Entity entity, TextureRegion pixel) {
+        CombatState state = CombatState.MAPPER.get(entity);
+        if (state == null) return;
+        WeaponPose pose = state.pose;
+        Weapon weapon = pose.holstered == null ? state.getCurrentWeapon() : pose.holstered;
+        if (pose.pickup == null && (weapon == Weapon.FIST || pose.scale == 0f)) return;
+        TextureAtlas objects = assets.get(AtlasAsset.OBJECTS);
+        if (atlas != objects) {
+            atlas = objects;
+            for (Weapon w : Weapon.values()) {
+                if (w.inHandAtlasKey != null) hands[w.ordinal()] = atlas.findRegion(w.inHandAtlasKey);
+                if (w.dropAtlasKey != null) drops[w.ordinal()] = atlas.findRegion(w.dropAtlasKey);
             }
         }
-
-        // Vẽ vũ khí với gốc xoay và góc xoay
-        batch.draw(
-            frame,
-            drawX, drawY,
-            originX, originY,
-            WEAPON_SIZE, WEAPON_SIZE,
-            1f, 1f,
-            rotation
-        );
+        Transform transform = Transform.MAPPER.get(entity);
+        float cx = transform.getPosition().x + transform.getSize().x * .5f;
+        float cy = transform.getPosition().y + transform.getSize().y * .5f;
+        float tint = batch.getPackedColor();
+        if (pose.pickup != null) {
+            TextureRegion icon = drops[pose.pickup.ordinal()];
+            float t = pose.pickupTime / .55f;
+            float lift = 1f - (1f - t) * (1f - t);
+            batch.setColor(1f, 1f, 1f, Math.min(1f, (1f - t) * 4f));
+            if (icon != null) draw(icon, cx, cy + .65f + .52f * lift, .5f, .5f, 1f, -20f * (1f - lift));
+            batch.setPackedColor(tint);
+        }
+        TextureRegion hand = hands[weapon.ordinal()];
+        if (hand == null || pose.scale == 0f) return;
+        float x = cx + pose.x, y = cy + pose.y;
+        if (pose.flash > 0f) {
+            if (weapon.isMelee()) {
+                boolean ice = weapon == Weapon.SWORD;
+                for (int i = 1; i <= 12; i++) {
+                    float t = i / 12f;
+                    float angle = pose.angle - pose.sweep * t;
+                    float radius = .63f - .08f * t;
+                    float width = .095f * (1f - t) + .015f;
+                    batch.setColor(ice ? .58f : 1f, .91f, ice ? 1f : .55f, pose.flash * (1f - t));
+                    batch.draw(pixel, x + radius * MathUtils.cosDeg(angle) - width / 2f,
+                        y + radius * MathUtils.sinDeg(angle) - .05f, width / 2f, .05f, width, .1f, 1f, 1f, angle);
+                }
+            } else if (weapon == Weapon.MAGIC_WAND) {
+                float tipX = x + .46f * MathUtils.cosDeg(pose.angle);
+                float tipY = y + .46f * MathUtils.sinDeg(pose.angle);
+                float r = .32f * pose.flash;
+                batch.setColor(1f, .86f, .4f, pose.flash);
+                batch.draw(pixel, tipX - r, tipY - .03f, 2f * r, .06f);
+                batch.draw(pixel, tipX - .03f, tipY - r, .06f, 2f * r);
+            }
+            batch.setPackedColor(tint);
+        }
+        // Rusty blade points right. The other three hand regions point down.
+        boolean rusty = weapon == Weapon.RUSTY_SWORD;
+        draw(hand, x, y, rusty ? .2f : .5f, rusty ? .5f : (weapon == Weapon.BOW ? .32f : .89f),
+            pose.scale, pose.angle + (rusty ? 0f : 90f));
     }
 
-    private TextureRegion getWeaponFrame(Entity entity, Weapon weapon,
-                                         FacingDirection dir, boolean isAttacking,
-                                         float deltaTime) {
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        String key = weapon.inHandAtlasKey + "/" + (isAttacking ? "attack" : "idle") + "_" + dir.getAtlasKey();
-        Array<AtlasRegion> regions = atlas.findRegions(key);
-
-        // Fallback về idle nếu không có attack
-        if (regions.isEmpty()) {
-            key = weapon.inHandAtlasKey + "/idle_" + dir.getAtlasKey();
-            regions = atlas.findRegions(key);
-        }
-        // Fallback về 1 frame tĩnh
-        if (regions.isEmpty()) {
-            AtlasRegion single = atlas.findRegion(weapon.inHandAtlasKey);
-            return single;
-        }
-
-        // Cập nhật stateTime
-        float[] st = stateTimeMap.computeIfAbsent(entity, e -> new float[]{0f});
-        if (isAttacking) {
-            st[0] += deltaTime;
-        } else {
-            st[0] = 0f;
-        }
-        Animation<TextureRegion> animation = new Animation<>(FRAME_DURATION, regions);
-        animation.setPlayMode(Animation.PlayMode.NORMAL);
-        return animation.getKeyFrame(st[0]);
-    }
-
-    private Vector2 getOffset(FacingDirection dir) {
-        return switch (dir) {
-            case RIGHT -> OFF_RIGHT;
-            case LEFT  -> OFF_LEFT;
-            case UP    -> OFF_UP;
-            case DOWN  -> OFF_DOWN;
-        };
+    private void draw(TextureRegion region, float x, float y, float gripX, float gripY, float scale, float angle) {
+        float w = region.getRegionWidth() * GdxGame.UNIT_SCALE;
+        float h = region.getRegionHeight() * GdxGame.UNIT_SCALE;
+        float ox = w * gripX, oy = h * gripY;
+        batch.draw(region, x - ox, y - oy, ox, oy, w, h, scale, scale, angle);
     }
 }

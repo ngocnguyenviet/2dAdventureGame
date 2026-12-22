@@ -51,3 +51,19 @@ Paths relative to assets/. All 680 region rectangles in graphics/objects.atlas w
 | maps/*.tmx | 16×16 tiles | 12 maps | All loaded in desktop baseline. Preserve objects.tsx IDs and mystic.tiled-project. |
 
 The packaged PNG matched SHA-256 `f021f86f41053ebd595d2d1f18cab9fe2ac96babc8393a549cf5be2b5992ee2d`. LoadingScreen queues TextureAsset.MENU_BACKGROUND once. AssetManager owns the texture. MenuScreen uses nearest filtering, centered fill and a non-interactive Scene2D Image. Long dialogue borrows the quest panel drawable and a 48×49 portrait frame region at (0,9) from DialogBoxFaceset.png. No additional sprite frames were required. Missing slash_fx/slash01 remains an optional effect outside the verified asset list.
+
+## W1 motion
+
+All paths are single frames in assets/graphics/objects.atlas unless noted. Native units are 16 pixels per tile. The hand rig uses the original transparent art at its native aspect ratio.
+
+| Region | Pixels | Orientation |
+|---|---|---|
+| weapon_sword/sprite_in_hand | 6×11 | Guard at top, blade down |
+| weapon_rusty_sword/sprite_in_hand | 12×3 | Hilt at left |
+| weapon_magicWand/sprite_in_hand | 5×10 | Grip at top, crystal down |
+| weapon_bow/weapon_bow | 15×7 | String along top |
+| projectile_arrow/Arrow | 13×5 | Points right |
+| projectile_fireball/Fireball | 16×16 | Four frames, 16 fps |
+| player/attack_{up,down,left,right} | 32×32 | Four frames each |
+
+Reuse the RenderSystem white pixel for the blade wake and casting glint. No new texture ownership or atlas repack.

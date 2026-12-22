@@ -1,5 +1,11 @@
 # Mystic Tutorial baseline · 2026-12-22
 
+## NamPhong weapon and dungeon audit at a968523
+
+The initial room had two enemies at the same position. The existing dungeon contained all four towers and the guardian with a Laurel Leaf drop but no treasure or conclusion. E1 now records the conclusion within native stage 20.
+
+Before W1 the hand renderer asked for frame sets missing from the atlas and returned the static sprite before advancing the swing. Every item used a square quad, the bow had no held region and the vertical blade and wand point down in their source sprites. The old slash emitter requested missing slash_fx/slash01 and checked a consumed attack edge. The projectile origin at the center of the sprite could overlap a bush above the smaller foot fixture. Reproduced at Ice 1 body position (11.63, 5.11). The visible projectile also used the sensor center as the bottom left of the artwork. W1 gates these fixes on both directional wall tests and rendered attacks.
+
 ## Ice route audit at b62caf0 · 2026-12-23
 
 Confirmed by source and TMX inspection after desktop arrival at stage 13. GameScreen.isPortalAllowed defaults to true for ICEMAP3 to DUNGEONMAP2 despite requiresItem=GOLD_KEY. QuestManager advances to 18 on rod return, creates the heart on ice map entry without checking water or Snow Sprite defeat, and can advance to 19 without the water. DeadSystem separately handles defeat of local tile 19. The sprite is also tagged as a dialogue NPC on object 33. Confirm its live behavior before adjusting the encounter. The Blacksmith clears the ore count on acceptance and the pickup counter only increments at 14. Test the five physical ore positions, early pickup and reload for potential dead ends. TiledAshleyConfigurator uses the pass icon for three dynamic ice pickups. No placed bow or wand objects or chest rewards were found across TMX maps, and no campaign unlock path was found in QuestManager.

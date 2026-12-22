@@ -13,6 +13,7 @@ import com.badlogic.gdx.physics.box2d.Body;
 import com.badlogic.gdx.physics.box2d.BodyDef;
 import com.badlogic.gdx.physics.box2d.CircleShape;
 import com.badlogic.gdx.physics.box2d.FixtureDef;
+import com.badlogic.gdx.physics.box2d.PolygonShape;
 import com.badlogic.gdx.physics.box2d.World;
 import io.github.com.group31.GdxGame;
 import io.github.com.group31.asset.AssetService;
@@ -68,6 +69,7 @@ public class ControllerSystem extends IteratingSystem {
     private final AudioService audioService;
     private final GameViewModel viewModel;
     private final World physicWorld;
+    private final Vector2 fixtureVertex = new Vector2();
     private final AssetService assetService;
     private final TiledAshleyConfigurator configurator;
     private final KeyboardController keyboardController;
@@ -414,6 +416,28 @@ public class ControllerSystem extends IteratingSystem {
         float spawnX = playerT.getPosition().x + playerT.getSize().x * 0.5f;
         float spawnY = playerT.getPosition().y + playerT.getSize().y * 0.5f;
 
+        // The sprite center can overlap scenery behind the player's solid footprint.
+        Physic physics = Physic.MAPPER.get(shooter);
+        if (physics != null && physics.getBody() != null) {
+            Body body = physics.getBody();
+            var fixtures = body.getFixtureList();
+            for (int i = 0; i < fixtures.size; i++) {
+                var fixture = fixtures.get(i);
+                if (fixture.isSensor() || !(fixture.getShape() instanceof PolygonShape polygon)) continue;
+                float x = 0f, y = 0f;
+                int count = polygon.getVertexCount();
+                for (int j = 0; j < count; j++) {
+                    polygon.getVertex(j, fixtureVertex);
+                    x += fixtureVertex.x;
+                    y += fixtureVertex.y;
+                }
+                Vector2 center = body.getWorldPoint(fixtureVertex.set(x / count, y / count));
+                spawnX = center.x;
+                spawnY = center.y;
+                break;
+            }
+        }
+
         Facing facingComp = Facing.MAPPER.get(shooter);
         FacingDirection facing = (facingComp != null) ? facingComp.getDirection() : FacingDirection.DOWN;
         Vector2 dir = directionVector(facing);
@@ -439,7 +463,7 @@ public class ControllerSystem extends IteratingSystem {
 
         float size = 0.25f;
         Transform transform = new Transform(
-            new Vector2(x - size * 0.5f, y - size * 0.5f),
+            new Vector2(x, y),
             1,
             new Vector2(size, size),
             new Vector2(1f, 1f),
@@ -468,6 +492,7 @@ public class ControllerSystem extends IteratingSystem {
         Projectile proj = new Projectile(owner, type);
         Vector2 vel = dir.nor().scl(type.speed);
         proj.getVelocity().set(vel);
+        transform.setRotationDeg(vel.angleDeg());
         entity.add(proj);
 
         BodyDef bDef = new BodyDef();

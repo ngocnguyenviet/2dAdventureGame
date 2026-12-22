@@ -20,6 +20,9 @@ public class Attack implements Component {
     private SoundAsset sfx;
     private Mode activeMode;
     private boolean startPending;
+    private int sequence;
+
+    public int getSequence() { return sequence; }
 
     public Attack(float damage, float damageDelay, SoundAsset sfx) {
         this.damage = damage;
@@ -73,6 +76,7 @@ public class Attack implements Component {
         this.attackTimer = this.damageDelay;
         this.activeMode = mode;
         this.startPending = true;
+        sequence++;
     }
 
     public void finishAttack() {

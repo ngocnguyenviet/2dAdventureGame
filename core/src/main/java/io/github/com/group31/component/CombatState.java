@@ -3,6 +3,7 @@ package io.github.com.group31.component;
 import com.badlogic.ashley.core.Component;
 import com.badlogic.ashley.core.ComponentMapper;
 import io.github.com.group31.combat.Weapon;
+import io.github.com.group31.combat.WeaponPose;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -21,6 +22,7 @@ public class CombatState implements Component {
 
     private final List<Weapon> unlockedWeapons;
     private int currentIndex;
+    public final WeaponPose pose = new WeaponPose();
 
     public CombatState() {
         this.unlockedWeapons = new ArrayList<>();

@@ -733,13 +733,7 @@ public class GameView extends View<GameViewModel> implements Disposable {
         }
         for (Weapon weapon : Weapon.values()) {
             if (weapon.displayName.equals(weaponName) || weapon.name().equalsIgnoreCase(weaponName)) {
-                return switch (weapon) {
-                    case FIST -> "Fist";
-                    case SWORD -> "Sword";
-                    case RUSTY_SWORD -> "Rusty Sword";
-                    case BOW -> "Bow";
-                    case MAGIC_WAND -> "Magic Wand";
-                };
+                return weapon.displayName;
             }
         }
         return weaponName;

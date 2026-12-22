@@ -63,8 +63,6 @@ import io.github.com.group31.system.PhysicSystem;
 import io.github.com.group31.system.ProjectileSystem;
 import io.github.com.group31.system.RenderSystem;
 import io.github.com.group31.system.RespawnSystem;
-import io.github.com.group31.system.SlashFxLifetimeSystem;
-import io.github.com.group31.system.SlashFxSystem;
 import io.github.com.group31.system.SpawnSystem;
 import io.github.com.group31.system.TriggerSystem;
 import io.github.com.group31.system.WeaponHandSystem;
@@ -137,13 +135,11 @@ public class GameScreen extends ScreenAdapter {
         this.engine.addSystem(new DeadSystem(this.viewModel, this.tiledAshleyConfigurator));
         this.engine.addSystem(new AnimationSystem(game.getAssetService()));
         this.engine.addSystem(new CameraSystem(game.getCamera()));
-        this.engine.addSystem(new SlashFxLifetimeSystem());
-        this.engine.addSystem(new SlashFxSystem(this.engine, game.getAssetService()));
         WeaponHandSystem weaponHandSystem = new WeaponHandSystem(game.getBatch(), game.getAssetService());
         this.engine.addSystem(weaponHandSystem);
         this.engine.addSystem(new RenderSystem(game.getBatch(), game.getViewport(), game.getCamera(), weaponHandSystem));
         this.engine.addSystem(new PhysicDebugRenderSystem(this.physicWorld, game.getCamera()));
-        this.engine.addSystem(new ProjectileSystem());
+        this.engine.addSystem(new ProjectileSystem(game.getAssetService()));
         this.engine.addSystem(new RespawnSystem(this.tiledAshleyConfigurator, this.audioService));
         this.engine.addSystem(new ControllerSystem(game, audioService, viewModel,
             physicWorld, game.getAssetService(), tiledAshleyConfigurator, keyboardController));

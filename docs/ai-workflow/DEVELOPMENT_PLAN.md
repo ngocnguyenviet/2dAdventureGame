@@ -2,7 +2,7 @@
 
 ## NamPhong integration · current plan
 
-The quota fallback took effect during N3I. The remaining implementation tasks N3I, E1, W1 and their revisions now belong to Codex GPT-6.3 Astra High or Extra High under Orca, with separate Codex review sessions. All prerequisites and acceptance criteria remain in force. This ownership supersedes the historical Neon assignments below.
+The quota fallback took effect during N3I. The remaining implementation tasks N3I, E1, W1 and their revisions now belong to Codex GPT-6.3 Astra High or Extra High under Orca, with separate Codex review passes. After a new terminal timed out during hook review these passes ran in the active session. All prerequisites and acceptance criteria remain in force. This ownership supersedes the historical Neon assignments below.
 
 The owner selected NamPhong after the D1 revision. This plan supersedes the original F1 and I1 designs below. Use the group's existing campaign stages, relic trials, portraits, puzzles and ice material quests. Keep IDs 0 through 20 stable. Resolve overlap by preserving behavior, with the native NamPhong save interpretation taking priority. Each row uses a sequential Orca Neon implementation, independent Codex review, the same quota fallback and up to three revisions. Require `bash gradlew --no-daemon build test :lwjgl3:dist`, focused regression checks, isolated packaged desktop launch and save continuity at each gate. Review all actual Git deltas against the named parent before committing. No publication of the new branch without authorization.
 

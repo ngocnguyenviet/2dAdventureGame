@@ -118,6 +118,8 @@ public final class CombatAndDeathRegressionCheck {
             testMeleeMultiFixtureSimultaneousSensorsDeadAndRepeat();
             testAiMeleeAndAttackerDeathMidSwing();
             testRangedNoDelayedMeleeLocksAndMidActionSwitch();
+            testWeaponPoses();
+            testShootingBesideWall();
             testRangedCloseFarDirectionAndWandAutoAim();
             testProjectileBothContactOrdersSensorsWallsExpiryAndMultiContact();
             testGreenTowerStabilityBossImmunityGatesXpAndPlayerDeath();
@@ -283,6 +285,85 @@ public final class CombatAndDeathRegressionCheck {
             checkNear(Life.MAPPER.get(closeEnemy).getLife(),
                 200f - Weapon.BOW.damage - Weapon.MAGIC_WAND.damage - 100f, 0.01f,
                 "Subsequent SWORD swing deals exact configured 100 melee damage");
+        }
+    }
+
+    private static void testWeaponPoses() {
+        for (int hz : new int[]{30, 60, 120}) {
+            float dt = 1f / hz;
+            for (FacingDirection dir : FacingDirection.values()) {
+                for (Weapon weapon : new Weapon[]{Weapon.SWORD, Weapon.RUSTY_SWORD, Weapon.BOW, Weapon.MAGIC_WAND}) {
+                    CombatState state = new CombatState();
+                    Attack attack = new Attack(100f, .2f, null);
+                    var pose = state.pose;
+                    pose.update(state, attack, dir, false, false, dt);
+                    state.unlockWeapon(weapon);
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.pickup == weapon && state.getCurrentWeapon() == Weapon.FIST,
+                        "Pickup previews the item without equipping it");
+                    state.nextWeapon();
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.scale > 0f && pose.scale < 1f, "Draw starts at a partial scale");
+                    if (weapon.isMelee()) attack.startMeleeAttack();
+                    else attack.startRangedAttack();
+                    for (int i = 1; i <= hz / 5; i++) {
+                        attack.decAttackTimer(dt);
+                        pose.update(state, attack, dir, false, false, dt);
+                        if (i == 1 && weapon.isRanged()) check(pose.flash > .8f, "Release is immediate");
+                        check(Float.isFinite(pose.angle) && Math.abs(pose.x) < .7f && Math.abs(pose.y) < .8f,
+                            "Grip stays within the player frame");
+                    }
+                    attack.finishAttack();
+                    if (weapon.isMelee()) {
+                        float angle = switch (dir) {
+                            case RIGHT -> 0f;
+                            case LEFT -> 180f;
+                            case UP -> 90f;
+                            case DOWN -> -90f;
+                        };
+                        checkNear(pose.angle, angle, .01f, "Blade crosses target at impact");
+                        checkNear(pose.flash, 1f, .01f, "Arc peaks at impact");
+                    }
+                    for (int i = 0; i < hz / 5; i++) pose.update(state, attack, dir, false, false, dt);
+                    check(pose.flash == 0f && pose.scale == 1f && pose.pickup == null, "Attack settles");
+                    state.nextWeapon();
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.holstered == weapon && pose.scale < 1f, "Switch to fists stows the weapon");
+                    attack.startMeleeAttack();
+                    pose.update(state, attack, dir, false, true, dt);
+                    check(pose.scale == 0f && pose.flash == 0f, "Roll or death hides the weapon");
+                    attack.cancelAttack();
+                    pose.update(state, attack, dir, true, false, dt);
+                    check(pose.scale < 1f && pose.flash == 0f, "Return without replaying an interrupted strike");
+                }
+            }
+        }
+    }
+
+    private static void testShootingBesideWall() {
+        try (Harness h = new Harness()) {
+            h.combatState.unlockWeapon(Weapon.BOW);
+            h.combatState.nextWeapon();
+            // Mirror Ice 1 where the head overlaps a bush but the feet are clear.
+            Body body = Physic.MAPPER.get(h.player).getBody();
+            for (int i = body.getFixtureList().size - 1; i >= 0; i--) {
+                Fixture f = body.getFixtureList().get(i);
+                if (!f.isSensor()) body.destroyFixture(f);
+            }
+            PolygonShape feet = new PolygonShape();
+            feet.setAsBox(.25f, .15f, new Vector2(.5f, .2f), 0f);
+            body.createFixture(feet, 0f);
+            feet.dispose();
+            h.addWall(0f, .4f, 1f, .5f, "environment");
+            Entity target = h.addEnemy(0f, -3f, 20, 0f, 1f, .3f, false, false, 10f, 9);
+            h.facing.setDirection(FacingDirection.DOWN);
+            h.tap(Input.Keys.SPACE, DT_60);
+            h.stepFrames(24, DT_60);
+            checkNear(Life.MAPPER.get(target).getLife(), 20f - Weapon.BOW.damage, .01f, "Shoot away from bush");
+            h.facing.setDirection(FacingDirection.UP);
+            h.tap(Input.Keys.SPACE, DT_60);
+            h.stepFrames(5, DT_60);
+            check(h.countProjectiles() == 0, "The same bush blocks a shot toward it");
         }
     }
 
