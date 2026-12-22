@@ -503,15 +503,7 @@ public class ControllerSystem extends IteratingSystem {
             viewModel.showFloatingText("[GREEN]+" + (int) POTION_HEAL_AMOUNT + " HP[]", x, y);
         }
 
-        viewModel.updateInventory(
-            inventory.getItemCount(Item.Type.POTION_HEALTH),
-            inventory.getItemCount(Item.Type.COIN),
-            inventory.getItemCount(Item.Type.KEY),
-            inventory.getItemCount(Item.Type.GOLD_KEY),
-            inventory.getItemCount(Item.Type.SILVER_KEY),
-            inventory.getItemCount(Item.Type.SOOTHING_HERB),
-            inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
-        );
+        viewModel.updateInventory(inventory);
     }
 
     // =========================================================================
@@ -586,15 +578,7 @@ public class ControllerSystem extends IteratingSystem {
                         viewModel.showFloatingText("[LIGHT_GRAY]+1 Silver Key![]", 
                             playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                     }
-                    viewModel.updateInventory(
-                        inventory.getItemCount(Item.Type.POTION_HEALTH),
-                        inventory.getItemCount(Item.Type.COIN),
-                        inventory.getItemCount(Item.Type.KEY),
-                        inventory.getItemCount(Item.Type.GOLD_KEY),
-                        inventory.getItemCount(Item.Type.SILVER_KEY),
-                        inventory.getItemCount(Item.Type.SOOTHING_HERB),
-                        inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
-                    );
+                    viewModel.updateInventory(inventory);
                 }
                 getEngine().removeEntity(closestNpc);
                 return;
@@ -604,34 +588,18 @@ public class ControllerSystem extends IteratingSystem {
                 audioService.playSound(SoundAsset.PICKUP);
                 CombatState combatState = CombatState.MAPPER.get(player);
                 if (combatState != null) {
-                    io.github.com.group31.combat.Weapon unlocked = null;
-                    if (npc.getName().endsWith("SWORD")) {
-                        unlocked = io.github.com.group31.combat.Weapon.SWORD;
-                    } else if (npc.getName().endsWith("BOW")) {
-                        unlocked = io.github.com.group31.combat.Weapon.BOW;
-                    } else if (npc.getName().endsWith("MAGIC_WAND")) {
-                        unlocked = io.github.com.group31.combat.Weapon.MAGIC_WAND;
-                    } else if (npc.getName().endsWith("RUSTY_SWORD")) {
-                        unlocked = io.github.com.group31.combat.Weapon.RUSTY_SWORD;
-                    }
-
+                    Weapon unlocked = ItemSystem.weaponForItemName(npc.getName());
                     if (unlocked != null) {
                         boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
                         if (newlyUnlocked) {
-                            viewModel.showFloatingText("[YELLOW]Nhận: " + unlocked.displayName + "![]", 
+                            viewModel.showFloatingText("[YELLOW]Nhận: " + unlocked.displayName + "![]",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
-                            io.github.com.group31.quest.QuestManager.INSTANCE.checkWeaponPickup(player);
                         } else {
-                            viewModel.showFloatingText("Đã có " + unlocked.displayName + "!", 
+                            viewModel.showFloatingText("Đã có " + unlocked.displayName + "!",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                         }
-                        
-                        // Sync to viewModel
-                        java.util.List<String> wNames = new java.util.ArrayList<>();
-                        for (io.github.com.group31.combat.Weapon w : combatState.getUnlockedWeapons()) {
-                            wNames.add(w.name());
-                        }
-                        viewModel.updateUnlockedWeapons(wNames);
+                        io.github.com.group31.quest.QuestManager.INSTANCE.checkWeaponPickup(player);
+                        viewModel.updateCombatState(combatState);
                     }
                 }
                 getEngine().removeEntity(closestNpc);

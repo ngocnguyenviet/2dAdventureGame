@@ -169,4 +169,6 @@ Thumbs.db
 
 ## Game saves
 save.json
+save.json.*
 assets/save.json
+assets/save.json.*

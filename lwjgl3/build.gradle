@@ -252,12 +252,21 @@ tasks.register('verifyMovementAndDash', JavaExec) {
   workingDir = temporaryDir
 }
 
+tasks.register('verifySaveAndQuest', JavaExec) {
+  group = 'verification'
+  description = 'Runs dependency-free regression checks for M3 saves, validation, HUD sync, weapons, and quests.'
+  dependsOn tasks.named('regressionTestClasses')
+  classpath = sourceSets.regressionTest.runtimeClasspath
+  mainClass.set('io.github.com.group31.SaveAndQuestRegressionCheck')
+  workingDir = temporaryDir
+}
+
 tasks.named('test') {
-  dependsOn tasks.named('verifyMovementAndDash')
+  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest')
 }
 
 tasks.named('check') {
-  dependsOn tasks.named('verifyMovementAndDash')
+  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest')
 }
 
 distributions {

@@ -1,5 +1,6 @@
 package io.github.com.group31.ui.view;
 
+import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.math.Interpolation;
 import com.badlogic.gdx.scenes.scene2d.Group;
 import com.badlogic.gdx.scenes.scene2d.Stage;
@@ -18,6 +19,7 @@ import io.github.com.group31.ui.model.MenuViewModel;
 public class MenuView extends View<MenuViewModel> {
     private final Image selectionImg;
     private Group selectedItem;
+    private Label statusLabel;
 
     public MenuView(Stage stage, Skin skin, MenuViewModel viewModel) {
         super(stage, skin, viewModel);
@@ -27,6 +29,19 @@ public class MenuView extends View<MenuViewModel> {
         String defaultOption = viewModel.hasSaveFile() ? MenuOption.CONTINUE_GAME.name() : MenuOption.START_GAME.name();
         this.selectedItem = findActor(defaultOption);
         selectMenuItem(this.selectedItem);
+        updateStatusMessage(viewModel.getStatusMessage());
+    }
+
+    @Override
+    protected void setupPropertyChanges() {
+        viewModel.onPropertyChange(MenuViewModel.STATUS_MESSAGE, String.class, this::updateStatusMessage);
+    }
+
+    private void updateStatusMessage(String message) {
+        if (statusLabel == null) return;
+        boolean hasMessage = message != null && !message.isBlank();
+        statusLabel.setText(hasMessage ? message : "");
+        statusLabel.setVisible(hasMessage);
     }
 
     /**
@@ -115,6 +130,13 @@ public class MenuView extends View<MenuViewModel> {
         contentTable.add(textButton).padTop(10.0f);
 
         add(contentTable).align(Align.top).expandY().padTop(20f).row();
+
+        statusLabel = new Label("", skin, "tiny");
+        statusLabel.setColor(Color.SALMON);
+        statusLabel.setAlignment(Align.center);
+        statusLabel.setWrap(true);
+        statusLabel.setVisible(false);
+        add(statusLabel).width(680f).padBottom(14f).align(Align.bottom);
     }
 
     private Slider setupVolumeSlider(Table contentTable, String title, MenuOption menuOption) {

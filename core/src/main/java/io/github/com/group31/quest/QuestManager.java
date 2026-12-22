@@ -1,6 +1,7 @@
 package io.github.com.group31.quest;
 
 import com.badlogic.ashley.core.Entity;
+import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Inventory;
 import io.github.com.group31.component.Item;
@@ -11,6 +12,8 @@ import io.github.com.group31.ui.model.GameViewModel;
 
 public class QuestManager {
     public static final QuestManager INSTANCE = new QuestManager();
+    public static final int MAX_STAGE = 11;
+    public static final int REQUIRED_SLIMES = 4;
 
     private int currentStage = 0;
     private GameViewModel viewModel;
@@ -37,8 +40,42 @@ public class QuestManager {
         return currentStage;
     }
 
+    public int getSlimesDefeated() {
+        return slimesDefeated;
+    }
+
     public void setStage(int stage) {
-        this.currentStage = stage;
+        this.currentStage = Math.max(0, Math.min(stage, MAX_STAGE));
+        updateQuestHUD();
+    }
+
+    /**
+     * Resets all quest progression and partial counters for a fresh New Game.
+     */
+    public void reset() {
+        this.currentStage = 0;
+        this.slimesDefeated = 0;
+        this.player = null;
+        updateQuestHUD();
+    }
+
+    /**
+     * Restores saved quest stage and partial slime kill counter safely.
+     */
+    public void restoreState(int stage, int slimesDefeated) {
+        int clampedStage = Math.max(0, Math.min(stage, MAX_STAGE));
+        int clampedSlimes = Math.max(0, Math.min(slimesDefeated, REQUIRED_SLIMES));
+        if (clampedStage < 3) {
+            this.slimesDefeated = 0;
+        } else if (clampedStage == 3) {
+            this.slimesDefeated = clampedSlimes;
+            if (this.slimesDefeated >= REQUIRED_SLIMES) {
+                clampedStage = 4;
+            }
+        } else {
+            this.slimesDefeated = REQUIRED_SLIMES;
+        }
+        this.currentStage = clampedStage;
         updateQuestHUD();
     }
 
@@ -89,9 +126,9 @@ public class QuestManager {
 
     public void checkWeaponPickup(Entity player) {
         this.player = player;
-        if (currentStage == 5) {
+        if (currentStage == 5 && player != null) {
             CombatState cs = CombatState.MAPPER.get(player);
-            if (cs != null && cs.getUnlockedWeapons().size() > 1) {
+            if (cs != null && cs.getUnlockedWeapons().contains(Weapon.RUSTY_SWORD)) {
                 setStage(6);
                 if (viewModel != null) {
                     Transform transform = Transform.MAPPER.get(player);
@@ -115,6 +152,48 @@ public class QuestManager {
                         transform.getPosition().x, transform.getPosition().y + 1f);
                 }
             }
+        }
+    }
+
+    /**
+     * Runs post-restore quest continuity checks when loading into or entering a map:
+     * map entry transition, stage-5 rusty sword satisfaction, unclaimed hunter rewards
+     * restoration on VILLAGE, and HUD refresh with restored inventory/counters.
+     */
+    public void onEnterMap(String mapName, Entity player) {
+        this.player = player;
+        checkMapEnter(mapName, player);
+        checkWeaponPickup(player);
+        if ("VILLAGE".equalsIgnoreCase(mapName) && currentStage >= 5 && configurator != null) {
+            Entity hunterEntity = configurator.findNpcByName("tho_san");
+            ensureUnclaimedHunterRewards(hunterEntity, player);
+        }
+        updateQuestHUD();
+    }
+
+    private void ensureUnclaimedHunterRewards(Entity hunterEntity, Entity player) {
+        if (configurator == null || hunterEntity == null || player == null || currentStage < 5) {
+            return;
+        }
+        Transform npcT = Transform.MAPPER.get(hunterEntity);
+        if (npcT == null) {
+            return;
+        }
+
+        CombatState cs = CombatState.MAPPER.get(player);
+        boolean ownsRustySword = cs != null && cs.getUnlockedWeapons().contains(Weapon.RUSTY_SWORD);
+        float swordX = npcT.getPosition().x - 1f;
+        float swordY = npcT.getPosition().y;
+        if (currentStage == 5
+            && !ownsRustySword
+            && !configurator.hasNpcNamedNear(Item.Type.WEAPON_RUSTY_SWORD.name(), swordX, swordY, 0.75f)) {
+            configurator.spawnRustySword(swordX, swordY);
+        }
+
+        Inventory inv = Inventory.MAPPER.get(player);
+        boolean hasJungleKey = inv != null && inv.getItemCount(Item.Type.JUNGLE_MAP_KEY) > 0;
+        if (!hasJungleKey && !configurator.hasItemOfType(Item.Type.JUNGLE_MAP_KEY)) {
+            configurator.spawnJungleMapKey(npcT.getPosition().x + 1f, npcT.getPosition().y);
         }
     }
 
@@ -210,15 +289,7 @@ public class QuestManager {
                     setStage(2);
                     if (viewModel != null) {
                         if (inv != null) {
-                            viewModel.updateInventory(
-                                inv.getItemCount(Item.Type.POTION_HEALTH),
-                                inv.getItemCount(Item.Type.COIN),
-                                inv.getItemCount(Item.Type.KEY),
-                                inv.getItemCount(Item.Type.GOLD_KEY),
-                                inv.getItemCount(Item.Type.SILVER_KEY),
-                                inv.getItemCount(Item.Type.SOOTHING_HERB),
-                                inv.getItemCount(Item.Type.JUNGLE_MAP_KEY)
-                            );
+                            viewModel.updateInventory(inv);
                         }
                         Transform transform = Transform.MAPPER.get(player);
                         if (transform != null) {
@@ -248,6 +319,7 @@ public class QuestManager {
                     "[IDLE]That place has become treacherous lately. One careless mistake, and it'll cost you your life.",
                     "[IDLE]Here is your map. However, you must first destroy some slimes in the forest to prove your strength"
                 });
+                slimesDefeated = 0;
                 setStage(3);
                 if (viewModel != null) {
                     Transform transform = Transform.MAPPER.get(player);
@@ -266,34 +338,19 @@ public class QuestManager {
                     "[IDLE]This is a rusty sword I used in my youth. It’s old, but it still gets the job done. Take it, along with these wound ointments.",
                     "[IDLE]Keep your wits about you, young man."
                 });
-                
-                // Spawn rusty sword next to player
-                if (configurator != null) {
-                    Transform npcT = Transform.MAPPER.get(npcEntity);
-                    if (npcT != null) {
-                        configurator.spawnRustySword(npcT.getPosition().x - 1f, npcT.getPosition().y);
-                        configurator.spawnJungleMapKey(npcT.getPosition().x + 1f, npcT.getPosition().y);
-                    }
-                }
-                
+
                 // Give wound ointments (represented by 2 health potions)
                 Inventory inv = Inventory.MAPPER.get(player);
                 if (inv != null) {
                     inv.addItem(Item.Type.POTION_HEALTH, 2);
                     if (viewModel != null) {
-                        viewModel.updateInventory(
-                            inv.getItemCount(Item.Type.POTION_HEALTH),
-                            inv.getItemCount(Item.Type.COIN),
-                            inv.getItemCount(Item.Type.KEY),
-                            inv.getItemCount(Item.Type.GOLD_KEY),
-                            inv.getItemCount(Item.Type.SILVER_KEY),
-                            inv.getItemCount(Item.Type.SOOTHING_HERB),
-                            inv.getItemCount(Item.Type.JUNGLE_MAP_KEY)
-                        );
+                        viewModel.updateInventory(inv);
                     }
                 }
-                
+
                 setStage(5);
+                checkWeaponPickup(player);
+                ensureUnclaimedHunterRewards(npcEntity, player);
             } else {
                 npc.setDialogue(new String[]{
                     "[IDLE]Keep your wits about you, young man."
@@ -332,19 +389,15 @@ public class QuestManager {
                     inv.removeItem(Item.Type.POTION_HEALTH, 1); // Consume the quest potion
                 }
                 Experience xp = Experience.MAPPER.get(player);
+                boolean leveledUp = false;
                 if (xp != null) {
-                    xp.addXp(150f); // Reward 150 XP
+                    leveledUp = xp.addXp(150f); // Reward 150 XP
                 }
                 if (viewModel != null) {
-                    viewModel.updateInventory(
-                        inv != null ? inv.getItemCount(Item.Type.POTION_HEALTH) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.COIN) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.KEY) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.GOLD_KEY) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.SILVER_KEY) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.SOOTHING_HERB) : 0,
-                        inv != null ? inv.getItemCount(Item.Type.JUNGLE_MAP_KEY) : 0
-                    );
+                    viewModel.updateInventory(inv);
+                    if (xp != null) {
+                        viewModel.updateXpInfo(xp.getXp(), xp.getXpToNextLevel(), xp.getLevel(), leveledUp);
+                    }
                     Transform transform = Transform.MAPPER.get(player);
                     if (transform != null) {
                         viewModel.showFloatingText("[GOLD]+150 XP, +20 Coins![]",
