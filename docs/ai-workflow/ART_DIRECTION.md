@@ -8,6 +8,8 @@ Use the new winter landscape behind the existing interactive parchment frame. Th
 
 ## Gameplay
 
+Use the Ice Land NPC portraits against the same parchment as in the forest. Distinguish the rod by its hook, the water by its cyan flask and the heart by its pixel silhouette. Keep the black outline and aspect ratio. Carry these cues into the inventory. Use the quest banner to identify each item in words on pickup.
+
 In the forest, place each hit counter near its scarecrow with a visible gap from health, equipment and notice overlays. Keep the count and a matched cue legible without relying on hue. Use the pale silver relic icon with a small distinguishing mark so it cannot be mistaken for spendable money. Give the player a visual clue to interpret in each grove.
 
 Use existing heart icons and a compact dark backing for level and weapon text over snow. Keep text readable at 320×180. The inventory, quest and map overlay must cover the HUD beneath it. Check five or more hearts, item quantities and mouse/keyboard tab selection. Retain 16 px world tiles, 32 px player frames, 16:9 composition and the current dialogue portrait positions.

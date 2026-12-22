@@ -2,6 +2,18 @@
 
 ## NamPhong
 
+### N3I assets prepared for integration
+
+Three single-frame transparent RGBA files copied unchanged from the project's `assets_raw/vendor/Ninja Adventure - Asset Pack/Items/` (pack LICENSE.txt identifies CC0 1.0). Inspected both copies and compared bytes. Paths below are relative to assets/. Use TextureAsset and AssetManager with nearest filters for pickup and inventory. Runtime approval pending.
+
+| Path | Pixels | Pack source | Usage |
+|---|---|---|---|
+| graphics/quests/heirloom-rod.png | 10×14 | Weapons/Fishing Rod/Sprite.png | Fisherman's rod |
+| graphics/quests/spring-water.png | 9×11 | Potion/WaterPot.png | Sacred Spring Water |
+| graphics/quests/frozen-heart.png | 9×8 | Potion/Heart.png | Snow Sprite reward, distinct from the heart container |
+
+Keep objects.atlas regions `frost_iron_ore_block/frost_iron_ore_block` 16×15, `weapon_bow/weapon_bow` 15×7, `weapon_magicWand/weapon_magicWand` 5×18 and `weapon_sword/weapon_sword` 6×15 for ore and equipment. Existing 38×38 portraits in ui/npc_faceset/ are FighterWhite_faceset.png, fisher_man.png and black_smith.png. Inspected these alongside the corresponding originals in maps/objects/ (fighter_white.png 32×32, fisher_man.png and black_smith.png 16×16) and spirit.png 16×16.
+
 N3F reuses single-frame RGBA 16×16 portraits `maps/objects/forest_spirit.png` and `maps/objects/stonetable.png`. Checked both in the packaged game. The existing transparent `maps/objects/SilverCoin.png` (6×6, objects.tsx local ID 28) is the relic. `maps/objects/coin.png` and atlas region `coin/coin` (7×7) represent money. The cup uses `maps/objects/SilverCup.png` (9×11, local ID 29). Use nearest filtering. A tinted gold icon alone was insufficient in review.
 
 N1 retained the original runtime atlas, NPC portraits, map object sheet and item definitions. The winter menu is integrated. The 160 packaged assets exclude the seven unchanged chest previews under assets_raw/previews/chests. The counts in the original main inventory below describe the earlier source branch.

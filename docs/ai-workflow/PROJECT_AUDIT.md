@@ -1,5 +1,9 @@
 # Mystic Tutorial baseline · 2026-12-22
 
+## Ice route audit at b62caf0 · 2026-12-23
+
+Confirmed by source and TMX inspection after desktop arrival at stage 13. GameScreen.isPortalAllowed defaults to true for ICEMAP3 to DUNGEONMAP2 despite requiresItem=GOLD_KEY. QuestManager advances to 18 on rod return, creates the heart on ice map entry without checking water or Snow Sprite defeat, and can advance to 19 without the water. DeadSystem separately handles defeat of local tile 19. The sprite is also tagged as a dialogue NPC on object 33. Confirm its live behavior before adjusting the encounter. The Blacksmith clears the ore count on acceptance and the pickup counter only increments at 14. Test the five physical ore positions, early pickup and reload for potential dead ends. TiledAshleyConfigurator uses the pass icon for three dynamic ice pickups. No placed bow or wand objects or chest rewards were found across TMX maps, and no campaign unlock path was found in QuestManager.
+
 ## NamPhong delta audit · 2026-12-23
 
 The owner selected GitHub NamPhong f9116a8 as the working base. The stale local tracking ref 303b089 was 21 commits behind it. GitHub main 5c0f5f7 already contains the published d3d6087 via PR #17. The merge base with NamPhong is d31e5c6. The unapproved D1 village iteration was checkpointed separately at b8900cb. All observations below precede integration.
