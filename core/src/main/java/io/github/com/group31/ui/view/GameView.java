@@ -107,6 +107,9 @@ public class GameView extends View<GameViewModel> implements Disposable {
     private Drawable countBadgeDrawable;
     private Drawable scarecrowBadgeDrawable;
     private TextureRegion silverCoinRegion;
+    private TextureRegion heirloomRodRegion;
+    private TextureRegion springWaterRegion;
+    private TextureRegion frozenHeartRegion;
 
     /**
      * Lazy-loaded faceset texture cache keyed by asset path (e.g. "ui/npc_faceset/truong_lang.png").
@@ -582,13 +585,16 @@ public class GameView extends View<GameViewModel> implements Disposable {
                 items.add(new InvItem(atlas.findRegion("frost_iron_ore_block/frost_iron_ore_block"), viewModel.getFrostOres(), Item.Type.FROST_IRON_ORE));
             }
             if (viewModel.getFishingRods() > 0) {
-                items.add(new InvItem(atlas.findRegion("jungle_map_key/jungle_map_key"), viewModel.getFishingRods(), Item.Type.HEIRLOOM_FISHING_ROD));
+                items.add(new InvItem(getQuestTextureRegion(TextureAsset.HEIRLOOM_ROD, atlas, "jungle_map_key/jungle_map_key"),
+                    viewModel.getFishingRods(), Item.Type.HEIRLOOM_FISHING_ROD));
             }
             if (viewModel.getSacredWaters() > 0) {
-                items.add(new InvItem(atlas.findRegion("potion_health/potion_health"), viewModel.getSacredWaters(), Item.Type.SACRED_SPRING_WATER));
+                items.add(new InvItem(getQuestTextureRegion(TextureAsset.SPRING_WATER, atlas, "potion_health/potion_health"),
+                    viewModel.getSacredWaters(), Item.Type.SACRED_SPRING_WATER));
             }
             if (viewModel.getFrozenHearts() > 0) {
-                items.add(new InvItem(atlas.findRegion("heart_container/heart_container"), viewModel.getFrozenHearts(), Item.Type.FROZEN_HEART));
+                items.add(new InvItem(getQuestTextureRegion(TextureAsset.FROZEN_HEART, atlas, "heart_container/heart_container"),
+                    viewModel.getFrozenHearts(), Item.Type.FROZEN_HEART));
             }
             for (String wName : viewModel.getUnlockedWeapons()) {
                 if ("SWORD".equalsIgnoreCase(wName)) {
@@ -875,6 +881,33 @@ public class GameView extends View<GameViewModel> implements Disposable {
         return fallbackAtlas != null ? fallbackAtlas.findRegion("coin/coin") : null;
     }
 
+    private TextureRegion getQuestTextureRegion(TextureAsset asset, TextureAtlas fallbackAtlas, String fallbackKey) {
+        TextureRegion cached = switch (asset) {
+            case HEIRLOOM_ROD -> heirloomRodRegion;
+            case SPRING_WATER -> springWaterRegion;
+            case FROZEN_HEART -> frozenHeartRegion;
+            default -> null;
+        };
+        if (cached != null) {
+            return cached;
+        }
+        if (assetService != null) {
+            Texture tex = assetService.get(asset);
+            if (tex != null) {
+                TextureRegion region = new TextureRegion(tex);
+                switch (asset) {
+                    case HEIRLOOM_ROD -> heirloomRodRegion = region;
+                    case SPRING_WATER -> springWaterRegion = region;
+                    case FROZEN_HEART -> frozenHeartRegion = region;
+                    default -> {
+                    }
+                }
+                return region;
+            }
+        }
+        return fallbackAtlas != null ? fallbackAtlas.findRegion(fallbackKey) : null;
+    }
+
     // ── Scarecrow puzzle badges ───────────────────────────────────────────────
 
     public void clearScarecrowLabels() {
@@ -1129,6 +1162,9 @@ public class GameView extends View<GameViewModel> implements Disposable {
         countBadgeDrawable = null;
         scarecrowBadgeDrawable = null;
         silverCoinRegion = null;
+        heirloomRodRegion = null;
+        springWaterRegion = null;
+        frozenHeartRegion = null;
         panelTitleStyle = null;
         panelBodyStyle = null;
         mapBodyStyle = null;

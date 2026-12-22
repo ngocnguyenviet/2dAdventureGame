@@ -157,14 +157,35 @@
   <object id="11" name="black_smith" gid="2197" x="337.272" y="107.608" width="16" height="16">
    <properties>
     <property name="dialogue" value="Who are you? This is no place for the weak."/>
+    <property name="faceset" value="ui/npc_faceset/black_smith.png"/>
     <property name="npcName" value="black_smith"/>
    </properties>
   </object>
-  <object id="12" gid="2199" x="2.83813" y="94.1889" width="9.80678" height="8.29068"/>
-  <object id="13" gid="2199" x="80.7694" y="297.774" width="9.80678" height="8.29068"/>
-  <object id="14" gid="2199" x="323.337" y="140.363" width="9.80678" height="8.29068"/>
-  <object id="15" gid="2199" x="178.313" y="139.331" width="9.80678" height="8.29068"/>
-  <object id="16" gid="2199" x="83.866" y="203.843" width="9.80678" height="8.29068"/>
+  <object id="12" gid="2199" x="36" y="94" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="13" gid="2199" x="80.7694" y="297.774" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="14" gid="2199" x="323.337" y="140.363" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="15" gid="2199" x="178.313" y="139.331" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="16" gid="2199" x="83.866" y="203.843" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
  </objectgroup>
  <layer id="6" name="fore1" width="30" height="20">
   <data encoding="csv">

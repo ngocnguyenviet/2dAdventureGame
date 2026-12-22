@@ -816,7 +816,7 @@ public class ControllerSystem extends IteratingSystem {
                     if (unlocked != null) {
                         boolean newlyUnlocked = combatState.unlockWeapon(unlocked);
                         if (newlyUnlocked) {
-                            viewModel.showFloatingText("[YELLOW]Acquired " + unlocked.displayName + "![]",
+                            viewModel.showFloatingText("[YELLOW]Acquired " + unlocked.displayName + "! Press V to switch.[]",
                                 playerTransform.getPosition().x, playerTransform.getPosition().y + 1f);
                         } else {
                             viewModel.showFloatingText("Already have " + unlocked.displayName + "!",
@@ -1035,6 +1035,7 @@ public class ControllerSystem extends IteratingSystem {
         if ("old man".equalsIgnoreCase(npcName)) return "Elder";
         if ("villager".equalsIgnoreCase(npcName) || "minhbeo".equalsIgnoreCase(npcName)) return "Villager";
         if ("forest_spirit".equalsIgnoreCase(npcName)) return "Forest Spirit";
+        if ("fighterwhite".equalsIgnoreCase(npcName) || "fighter_white".equalsIgnoreCase(npcName)) return "Fighter White";
         return npcName.replace('_', ' ');
     }
 

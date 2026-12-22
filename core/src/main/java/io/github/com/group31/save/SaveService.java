@@ -62,6 +62,7 @@ public class SaveService {
         "playerFrostOres", "playerFishingRods", "playerSacredWaters", "playerFrozenHearts",
         "questStage", "slimesDefeated", "villageInvestigationStage", "unlockedWeapons", "currentWeaponIndex",
         "respawnTimes", "frostOreCount", "hasSacredSpringWater", "hasFrozenHeart", "fishingRodSpawned",
+        "snowSpriteDefeated", "bowTrainingOffered", "wandRewardOffered",
         "scarecrowHits1", "scarecrowHits2", "scarecrowHits3", "scarecrowSolved",
         "forestCoinCollected", "forestCupCollected", "forestKeyCollected", "legacyCoinRelicEligible"
     );
@@ -340,6 +341,9 @@ public class SaveService {
             data.hasSacredSpringWater = readOptionalBooleanOrFalse(root, "hasSacredSpringWater");
             data.hasFrozenHeart = readOptionalBooleanOrFalse(root, "hasFrozenHeart");
             data.fishingRodSpawned = readOptionalBooleanOrFalse(root, "fishingRodSpawned");
+            data.snowSpriteDefeated = readOptionalBooleanOrFalse(root, "snowSpriteDefeated");
+            data.bowTrainingOffered = readOptionalBooleanOrFalse(root, "bowTrainingOffered");
+            data.wandRewardOffered = readOptionalBooleanOrFalse(root, "wandRewardOffered");
 
             Integer sc1 = readOptionalInt(root, "scarecrowHits1");
             Integer sc2 = readOptionalInt(root, "scarecrowHits2");
@@ -434,6 +438,7 @@ public class SaveService {
         data.questStage = clampInt(data.questStage, 0, MAX_QUEST_STAGE);
         data.slimesDefeated = clampInt(data.slimesDefeated, 0, MAX_SLIMES_DEFEATED);
         data.frostOreCount = clampInt(data.frostOreCount, 0, MAX_FROST_ORE_COUNT);
+        // Restore inventory-derived progress in QuestManager, preserving the native save flags here.
         if (data.questStage < 6) {
             data.villageInvestigationStage = 0;
         } else if (data.questStage >= 7) {
@@ -584,6 +589,9 @@ public class SaveService {
         copy.hasSacredSpringWater = src.hasSacredSpringWater;
         copy.hasFrozenHeart = src.hasFrozenHeart;
         copy.fishingRodSpawned = src.fishingRodSpawned;
+        copy.snowSpriteDefeated = src.snowSpriteDefeated;
+        copy.bowTrainingOffered = src.bowTrainingOffered;
+        copy.wandRewardOffered = src.wandRewardOffered;
         copy.scarecrowHits1 = src.scarecrowHits1;
         copy.scarecrowHits2 = src.scarecrowHits2;
         copy.scarecrowHits3 = src.scarecrowHits3;
@@ -753,6 +761,9 @@ public class SaveService {
         writer.name("hasSacredSpringWater").value(data.hasSacredSpringWater);
         writer.name("hasFrozenHeart").value(data.hasFrozenHeart);
         writer.name("fishingRodSpawned").value(data.fishingRodSpawned);
+        writer.name("snowSpriteDefeated").value(data.snowSpriteDefeated);
+        writer.name("bowTrainingOffered").value(data.bowTrainingOffered);
+        writer.name("wandRewardOffered").value(data.wandRewardOffered);
         writer.name("scarecrowHits1").value(data.scarecrowHits1);
         writer.name("scarecrowHits2").value(data.scarecrowHits2);
         writer.name("scarecrowHits3").value(data.scarecrowHits3);

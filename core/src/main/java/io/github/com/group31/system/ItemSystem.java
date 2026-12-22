@@ -65,7 +65,7 @@ public class ItemSystem extends IteratingSystem {
                         float x = t.getPosition().x + t.getSize().x * 0.5f;
                         float y = t.getPosition().y + t.getSize().y;
                         viewModel.showFloatingText(
-                            "[YELLOW]Acquired " + unlocked.displayName + "![]", x, y);
+                            "[YELLOW]Acquired " + unlocked.displayName + "! Press V to switch.[]", x, y);
                     }
                     if (audioService != null) {
                         audioService.playSound(item.getPickupSound());

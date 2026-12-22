@@ -869,7 +869,12 @@ public final class SaveAndQuestRegressionCheck {
             // Frozen Heart drop & reload recovery without duplicates
             removeAllPickups(engine);
             qm.onEnterMap("ICEMAP1", player);
-            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "ICEMAP1 at Stage 18 spawns Frozen Heart");
+            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 0, "No heart until the sprite falls");
+            qm.onSnowSpriteDefeated(12f, 3f);
+            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "Snow Sprite drops one heart");
+            removeAllPickups(engine);
+            qm.onEnterMap("ICEMAP1", player);
+            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "Reload restores pending heart");
             qm.onEnterMap("ICEMAP1", player);
             check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "No duplicate Frozen Heart on reload");
 
@@ -897,12 +902,50 @@ public final class SaveAndQuestRegressionCheck {
             qm.onEnterMap("ICEMAP3", forgePlayer);
             check(countNpcsNamed(engine, "WEAPON_SWORD") == 1,
                 "ICEMAP3 reload recovers unclaimed forged Glacial Blade");
+            Inventory forgeInv = Inventory.MAPPER.get(forgePlayer);
+            check(!GameScreen.isPortalAllowed(MapAsset.ICEMAP3, MapAsset.DUNGEONMAP2, inv, forgeCs, 20, 5),
+                "Unclaimed blade blocks dungeon entry");
             forgeCs.unlockWeapon(Weapon.SWORD);
+            check(!GameScreen.isPortalAllowed(MapAsset.ICEMAP3, MapAsset.DUNGEONMAP2, forgeInv, forgeCs, 20, 5),
+                "Missing Golden Key blocks dungeon entry");
+            forgeInv.addItem(Item.Type.GOLD_KEY, 1);
+            check(!GameScreen.isPortalAllowed(MapAsset.ICEMAP3, MapAsset.DUNGEONMAP2, forgeInv, forgeCs, 19, 5),
+                "A pre-owned sword does not skip the forge");
+            check(GameScreen.isPortalAllowed(MapAsset.ICEMAP3, MapAsset.DUNGEONMAP2, forgeInv, forgeCs, 20, 5),
+                "Key and forged blade allow entry even with another weapon selected");
+            qm.onTalkToNpc(blacksmith, forgePlayer);
+            check(forgeInv.getItemCount(Item.Type.COIN) == 10, "Forge reward cannot repeat");
             removeAllPickups(engine);
             qm.onEnterMap("ICEMAP3", forgePlayer);
             check(countNpcsNamed(engine, "WEAPON_SWORD") == 0,
                 "No duplicate Glacial Blade once WEAPON_SWORD is owned");
+            qm.restoreState(13, 4, 0, false, false, false);
+            Entity trainer = addNpc(engine, "FighterWhite", 31f, 31f);
+            qm.onTalkToNpc(trainer, player);
+            check(countNpcsNamed(engine, "WEAPON_BOW") == 0, "Already owned bow not offered again");
+            qm.onTalkToNpc(trainer, forgePlayer);
+            qm.onTalkToNpc(trainer, forgePlayer);
             engine.removeEntity(forgePlayer);
+            check(countNpcsNamed(engine, "WEAPON_BOW") == 1, "Only one offered bow");
+            inv.addItem(Item.Type.FROST_IRON_ORE, 5);
+            qm.onTalkToNpc(blacksmith, player);
+            check(qm.getStage() == 15, "Five prior ore contacts count at acceptance");
+            qm.restoreState(18, 4, 5, false, false, true);
+            inv.setItemCount(Item.Type.FROZEN_HEART, 0);
+            inv.setItemCount(Item.Type.SACRED_SPRING_WATER, 0);
+            qm.onSnowSpriteDefeated(12f, 3f);
+            qm.onEnterMap("ICEMAP1", player);
+            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 0, "Defeat alone cannot skip water");
+            qm.onEnterMap("ICEMAP2", player);
+            Entity missedWater = findItemOfType(engine, Item.Type.SACRED_SPRING_WATER);
+            check(missedWater != null, "Fisherman restores missed water");
+            Item.MAPPER.get(missedWater).setCollectedBy(player);
+            engine.update(1f / 60f);
+            qm.onTalkToNpc(fisherman, player);
+            qm.onTalkToNpc(fisherman, player);
+            check(countNpcsNamed(engine, "WEAPON_MAGIC_WAND") == 1, "Wand offer appears once after water");
+            qm.onEnterMap("ICEMAP1", player);
+            check(countItemsOfType(engine, Item.Type.FROZEN_HEART) == 1, "Early kill recovers after taking water");
 
             // New Game reset clears ALL quest progression, partial counters, and ice flags
             qm.reset();
@@ -952,6 +995,9 @@ public final class SaveAndQuestRegressionCheck {
         nativeSave.hasSacredSpringWater = true;
         nativeSave.hasFrozenHeart = false;
         nativeSave.fishingRodSpawned = true;
+        nativeSave.snowSpriteDefeated = true;
+        nativeSave.bowTrainingOffered = true;
+        nativeSave.wandRewardOffered = true;
         nativeSave.respawnTimes = new HashMap<>();
         nativeSave.respawnTimes.put("VILLAGE_104", Long.MAX_VALUE);
         nativeSave.respawnTimes.put("JUNGLEMAP3_12", 1766424000123L);
@@ -973,6 +1019,7 @@ public final class SaveAndQuestRegressionCheck {
             && rt.playerSacredWaters == 1 && rt.playerFrozenHearts == 1, "Carried Ice World inventory items preserved");
         check(rt.frostOreCount == 5 && rt.hasSacredSpringWater && !rt.hasFrozenHeart && rt.fishingRodSpawned,
             "Ice World quest flags preserved");
+        check(rt.snowSpriteDefeated && rt.bowTrainingOffered && rt.wandRewardOffered, "Ice extras survive save");
         check(Long.valueOf(Long.MAX_VALUE).equals(rt.respawnTimes.get("VILLAGE_104")),
             "Exact Long.MAX_VALUE respawnTime preserved across round-trip");
         check(Long.valueOf(1766424000123L).equals(rt.respawnTimes.get("JUNGLEMAP3_12")),

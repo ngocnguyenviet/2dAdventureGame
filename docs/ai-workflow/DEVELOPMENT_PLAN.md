@@ -2,6 +2,8 @@
 
 ## NamPhong integration · current plan
 
+The quota fallback took effect during N3I. The remaining implementation tasks N3I, E1, W1 and their revisions now belong to Codex GPT-6.3 Astra High or Extra High under Orca, with separate Codex review sessions. All prerequisites and acceptance criteria remain in force. This ownership supersedes the historical Neon assignments below.
+
 The owner selected NamPhong after the D1 revision. This plan supersedes the original F1 and I1 designs below. Use the group's existing campaign stages, relic trials, portraits, puzzles and ice material quests. Keep IDs 0 through 20 stable. Resolve overlap by preserving behavior, with the native NamPhong save interpretation taking priority. Each row uses a sequential Orca Neon implementation, independent Codex review, the same quota fallback and up to three revisions. Require `bash gradlew --no-daemon build test :lwjgl3:dist`, focused regression checks, isolated packaged desktop launch and save continuity at each gate. Review all actual Git deltas against the named parent before committing. No publication of the new branch without authorization.
 
 | Gate | Objective and dependencies | Files, assets and implementation | Acceptance, QA and risk |
@@ -11,6 +13,8 @@ The owner selected NamPhong after the D1 revision. This plan supersedes the orig
 | N3F P1 after N2-R | Make the three forest trials yield one dungeon key | Keep jungle*.tmx art and mechanisms. Inspect scarecrow hits, coin and chest contacts, QuestManager, persistence, dialogue and journal. Use the native three relics as key pieces. | Solve actual puzzles from stage 7, test wrong choices, partial progress, missed drops, revisits, legacy saves, stage 10 Chief through north exit. Prevent bypasses, duplicates and stale entity references. |
 | N3I P1 after N3F-R | Verify the native three ice maps and player upgrade | Ice maps, blacksmith, fisherman, FighterWhite, quests, equipment, save and drops. Use the three icons in ASSET_MANIFEST. Offer optional bow training and a wand reward using existing weapons. | Exercise stages 13–20, five ore pickups, rod, water and Snow Sprite heart, missed rewards across reloads, one usable Glacial Blade and gated dungeon access. Check optional unlock persistence. Guard against early pickups and legacy dead ends. |
 | E1 P1 then W1 P2/P3 | Follow N3I-R and then E1-R | Dungeon and weapon work described below, using NamPhong's existing key, forge and combat. | Require independent route, reward, ending and motion tests below. |
+
+The native dungeon route enters room 2 from Ice 3, then crosses room 4, room 1 and room 3. Check overlapping spawns 25 and 26 in room 2. Preserve the four towers, GiantBlueSamurai, barrier and original Laurel Leaf drop in room 3. W1 includes testing ranged casts with a wall behind the player and in front of the player, using the Ice 1 cases in REVIEW_LOG.
 
 ## Owner's campaign brief after publication of d3d6087
 

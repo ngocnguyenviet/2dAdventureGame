@@ -50,6 +50,9 @@ public class SaveData {
     public boolean hasSacredSpringWater;
     public boolean hasFrozenHeart;
     public boolean fishingRodSpawned;
+    public boolean snowSpriteDefeated;
+    public boolean bowTrainingOffered;
+    public boolean wandRewardOffered;
 
     public transient boolean hasValidPosition;
     public transient boolean hasValidMap;

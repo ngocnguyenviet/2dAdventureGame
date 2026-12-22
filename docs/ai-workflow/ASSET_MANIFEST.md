@@ -4,7 +4,7 @@
 
 ### N3I assets prepared for integration
 
-Three single-frame transparent RGBA files copied unchanged from the project's `assets_raw/vendor/Ninja Adventure - Asset Pack/Items/` (pack LICENSE.txt identifies CC0 1.0). Inspected both copies and compared bytes. Paths below are relative to assets/. Use TextureAsset and AssetManager with nearest filters for pickup and inventory. Runtime approval pending.
+Three single-frame transparent RGBA files copied unchanged from the project's `assets_raw/vendor/Ninja Adventure - Asset Pack/Items/` (pack LICENSE.txt identifies CC0 1.0). Inspected both copies and compared bytes. Paths below are relative to assets/. Use TextureAsset and AssetManager with nearest filters for pickup and inventory. N3I verified the managed textures, [inventory](namphong/n3i/items.png) and [weapon pickup](namphong/n3i/blade.png).
 
 | Path | Pixels | Pack source | Usage |
 |---|---|---|---|

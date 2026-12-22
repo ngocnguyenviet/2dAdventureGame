@@ -62,8 +62,9 @@
   </object>
   <object id="14" name="fisher_man" gid="3357" x="208.246" y="206.699" width="16" height="16">
    <properties>
-    <property name="npcName" value="fisher_man" />
     <property name="dialogue" value="Hmm? You don't look like you're from around here, kid." />
+    <property name="faceset" value="ui/npc_faceset/fisher_man.png" />
+    <property name="npcName" value="fisher_man" />
    </properties>
   </object>
  </objectgroup>

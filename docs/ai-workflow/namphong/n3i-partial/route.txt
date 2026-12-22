@@ -1,0 +1,89 @@
+[frame=0049 step=00] Continue at step 0
+[frame=0058 step=00] ICE ICEMAP1 stage=13 pos=(25.5,2.104145) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0058 step=00] TARGET 17.114563 7.677062
+[frame=0069 step=01] ICE ICEMAP1 stage=13 pos=(16.144564,6.167062) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0098 step=02] ICE ICEMAP1 stage=13 pos=(16.144564,6.167062) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0098 step=02] TARGET 18.552063 5.914562
+[frame=0109 step=03] ICE ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD] hp=20.0
+[frame=0120 step=04] ICE ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0131 step=05] ICE ICEMAP1 stage=13 pos=(17.582064,5.194562) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0142 step=06] ICE ICEMAP2 stage=13 pos=(26.15625,2.75) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0153 step=07] ICE ICEMAP3 stage=13 pos=(15.6,1.0842113) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0164 step=08] ICE ICEMAP3 stage=13 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0164 step=08] TARGET 2.75 14.59375
+[frame=0175 step=09] ICE ICEMAP3 stage=13 pos=(1.78,13.87375) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0175 step=09] TARGET 21.5795 13.7745
+[frame=0186 step=10] ICE ICEMAP3 stage=13 pos=(20.608477,12.449011) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0215 step=11] ICE ICEMAP3 stage=14 pos=(20.605755,12.449188) ores=1 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0215 step=11] TARGET 5.741625 7.7285624
+[frame=0226 step=12] ICE ICEMAP3 stage=14 pos=(4.7716246,7.008562) ores=2 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0237 step=13] Continue at step 13
+[frame=0246 step=13] ICE ICEMAP3 stage=14 pos=(4.7716246,7.008562) ores=2 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0246 step=13] TARGET 5.5480876 1.8578758
+[frame=0257 step=14] ICE ICEMAP3 stage=14 pos=(4.578088,1.1378758) ores=3 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0257 step=14] TARGET 11.644563 11.760563
+[frame=0268 step=15] ICE ICEMAP3 stage=14 pos=(10.674562,11.040563) ores=4 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0268 step=15] TARGET 20.708563 11.696062
+[frame=0279 step=16] ICE ICEMAP3 stage=15 pos=(19.738564,10.976062) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0290 step=17] ICE ICEMAP2 stage=15 pos=(16.4375,15.71875) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0290 step=17] TARGET 13.515375 7.581312
+[frame=0301 step=18] ICE ICEMAP2 stage=15 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0330 step=19] ICE ICEMAP2 stage=16 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0341 step=20] Continue at step 20
+[frame=0350 step=20] ICE ICEMAP2 stage=16 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0350 step=20] TARGET 20.140375 10.956312
+[frame=0361 step=21] ICE ICEMAP2 stage=17 pos=(19.170376,10.236312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0361 step=21] TARGET 13.515375 7.581312
+[frame=0372 step=22] ICE ICEMAP2 stage=17 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0401 step=23] ICE ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0412 step=24] ICE ICEMAP1 stage=18 pos=(26.327065,17.958334) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0423 step=25] ICE ICEMAP2 stage=18 pos=(26.15625,2.75) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0423 step=25] TARGET 12.577875 7.768812
+[frame=0434 step=26] ICE ICEMAP2 stage=18 pos=(11.607875,7.048812) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0434 step=26] TARGET 13.515375 7.581312
+[frame=0445 step=27] ICE ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0474 step=28] ICE ICEMAP2 stage=18 pos=(12.545375,6.071312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0474 step=28] TARGET 11.827875 9.406312
+[frame=0485 step=29] ICE ICEMAP2 stage=18 pos=(10.857875,8.686312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW] hp=20.0
+[frame=0496 step=30] ICE ICEMAP2 stage=18 pos=(10.857875,8.686312) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0507 step=31] ICE ICEMAP1 stage=18 pos=(26.327065,17.958334) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0515 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0515 step=32] SPRITE hp=20.0 location=(12.05235,2.2620113)
+[frame=0567 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0567 step=32] SPRITE hp=17.613335 location=(12.085055,3.3015037)
+[frame=0619 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0619 step=32] SPRITE hp=15.286668 location=(12.092342,3.533118)
+[frame=0671 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0671 step=32] SPRITE hp=12.960023 location=(12.092342,3.533118)
+[frame=0723 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0723 step=32] SPRITE hp=10.63333 location=(12.092342,3.533118)
+[frame=0775 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0775 step=32] SPRITE hp=8.30666 location=(12.092342,3.533118)
+[frame=0827 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0827 step=32] SPRITE hp=5.9799933 location=(12.092342,3.533118)
+[frame=0879 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0879 step=32] SPRITE hp=3.6533294 location=(12.092342,3.533118)
+[frame=0931 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0931 step=32] SPRITE hp=1.326663 location=(12.092342,3.533118)
+[frame=0983 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=0983 step=32] SPRITE hp=0.0 location=(12.092342,3.533118)
+[frame=1035 step=32] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1046 step=33] Continue at step 33
+[frame=1055 step=33] ICE ICEMAP1 stage=18 pos=(11.63,4.2299995) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1055 step=33] TARGET 12.8125 3.5
+[frame=1066 step=34] ICE ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1077 step=35] ICE ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1088 step=36] ICE ICEMAP1 stage=19 pos=(11.8425,2.78) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1099 step=37] ICE ICEMAP2 stage=19 pos=(26.15625,2.75) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1110 step=38] ICE ICEMAP3 stage=19 pos=(15.6,1.0842113) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1110 step=38] TARGET 21.5795 13.7745
+[frame=1121 step=39] ICE ICEMAP3 stage=19 pos=(20.608477,12.449011) ores=5 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1150 step=40] ICE ICEMAP3 stage=20 pos=(20.606989,12.448989) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1161 step=41] ICE ICEMAP3 stage=20 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1172 step=42] Continue at step 42
+[frame=1181 step=42] ICE ICEMAP3 stage=20 pos=(2.51,16.93) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1181 step=42] TARGET 19.9545 14.212
+[frame=1192 step=43] ICE ICEMAP3 stage=20 pos=(18.9845,13.492) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND] hp=20.0
+[frame=1203 step=44] ICE ICEMAP3 stage=20 pos=(18.9845,13.492) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1214 step=45] ICE DUNGEONMAP2 stage=20 pos=(15.03125,1.28125) ores=0 weapons=[FIST, RUSTY_SWORD, BOW, MAGIC_WAND, SWORD] hp=20.0
+[frame=1214 step=45] COMPLETE

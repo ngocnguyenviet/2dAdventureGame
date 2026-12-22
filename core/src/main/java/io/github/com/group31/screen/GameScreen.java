@@ -452,6 +452,12 @@ public class GameScreen extends ScreenAdapter {
     public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap,
                                           Inventory inventory, int questStage,
                                           int villageInvestigationStage) {
+        return isPortalAllowed(currentMap, targetMap, inventory, null, questStage, villageInvestigationStage);
+    }
+
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap,
+                                          Inventory inventory, CombatState combatState,
+                                          int questStage, int villageInvestigationStage) {
         if (targetMap == null) {
             return false;
         }
@@ -463,6 +469,12 @@ public class GameScreen extends ScreenAdapter {
         }
         if (currentMap == MapAsset.VILLAGE && targetMap == MapAsset.ICEMAP1) {
             return questStage >= 12 && inventory != null && inventory.getItemCount(Item.Type.MAGIC_SHARD) > 0;
+        }
+        if (currentMap == MapAsset.ICEMAP3 && targetMap == MapAsset.DUNGEONMAP2) {
+            boolean hasGoldKey = inventory != null && inventory.getItemCount(Item.Type.GOLD_KEY) > 0;
+            boolean forged = questStage >= 20;
+            boolean hasSword = combatState != null && combatState.getUnlockedWeapons().contains(Weapon.SWORD);
+            return hasGoldKey && forged && hasSword;
         }
         return true;
     }
@@ -483,11 +495,12 @@ public class GameScreen extends ScreenAdapter {
 
         MapAsset currentMap = currentMapAsset();
         Inventory inventory = Inventory.MAPPER.get(player);
+        CombatState combatState = CombatState.MAPPER.get(player);
         int questStage = QuestManager.INSTANCE.getStage();
         int investigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
-        if (!isPortalAllowed(currentMap, targetMapAsset, inventory, questStage, investigationStage)) {
+        if (!isPortalAllowed(currentMap, targetMapAsset, inventory, combatState, questStage, investigationStage)) {
             if (this.blockedPortalNoticeCooldown <= 0f || targetMapAsset != this.lastBlockedPortalTarget) {
-                String gateMessage = QuestManager.INSTANCE.checkVillageExitGate(currentMap, targetMapAsset, player);
+                String gateMessage = QuestManager.INSTANCE.checkPortalGate(currentMap, targetMapAsset, player);
                 Transform transform = Transform.MAPPER.get(player);
                 if (transform != null && gateMessage != null) {
                     viewModel.showFloatingText(gateMessage,
@@ -683,6 +696,9 @@ public class GameScreen extends ScreenAdapter {
         data.hasSacredSpringWater = QuestManager.INSTANCE.isHasSacredSpringWater();
         data.hasFrozenHeart = QuestManager.INSTANCE.isHasFrozenHeart();
         data.fishingRodSpawned = QuestManager.INSTANCE.isFishingRodSpawned();
+        data.snowSpriteDefeated = QuestManager.INSTANCE.isSnowSpriteDefeated();
+        data.bowTrainingOffered = QuestManager.INSTANCE.isBowTrainingOffered();
+        data.wandRewardOffered = QuestManager.INSTANCE.isWandRewardOffered();
         data.scarecrowHits1 = ScarecrowPuzzleManager.INSTANCE.getHits(1);
         data.scarecrowHits2 = ScarecrowPuzzleManager.INSTANCE.getHits(2);
         data.scarecrowHits3 = ScarecrowPuzzleManager.INSTANCE.getHits(3);
@@ -782,6 +798,11 @@ public class GameScreen extends ScreenAdapter {
             data.hasFrozenHeart,
             data.fishingRodSpawned,
             data.villageInvestigationStage
+        );
+        QuestManager.INSTANCE.restoreIceWorldExtras(
+            data.snowSpriteDefeated,
+            data.bowTrainingOffered,
+            data.wandRewardOffered
         );
         QuestManager.INSTANCE.restoreForestTrialState(
             data.forestCoinCollected || data.playerSilverCoins > 0,

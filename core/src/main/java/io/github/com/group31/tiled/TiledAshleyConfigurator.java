@@ -6,6 +6,7 @@ import com.badlogic.ashley.core.Family;
 import com.badlogic.ashley.utils.ImmutableArray;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.Animation;
 import com.badlogic.gdx.graphics.g2d.TextureAtlas;
 import com.badlogic.gdx.graphics.g2d.TextureRegion;
@@ -33,6 +34,7 @@ import io.github.com.group31.asset.AssetService;
 import io.github.com.group31.asset.AtlasAsset;
 import io.github.com.group31.asset.MapAsset;
 import io.github.com.group31.asset.SoundAsset;
+import io.github.com.group31.asset.TextureAsset;
 import io.github.com.group31.component.Ai;
 import io.github.com.group31.component.Animation2D;
 import io.github.com.group31.component.Animation2D.AnimationType;
@@ -747,6 +749,39 @@ public class TiledAshleyConfigurator {
         return false;
     }
 
+    public boolean removeItemsOfType(Item.Type itemType) {
+        if (itemType == null) return false;
+        ImmutableArray<Entity> items = engine.getEntitiesFor(Family.all(Item.class).get());
+        List<Entity> matches = new ArrayList<>();
+        for (int i = 0; i < items.size(); i++) {
+            Entity entity = items.get(i);
+            Item item = Item.MAPPER.get(entity);
+            if (item != null && item.getType() == itemType) {
+                matches.add(entity);
+            }
+        }
+        for (Entity match : matches) {
+            engine.removeEntity(match);
+        }
+        return !matches.isEmpty();
+    }
+
+    public boolean removeEntitiesByTileId(int localTileId) {
+        ImmutableArray<Entity> entities = engine.getEntitiesFor(Family.all(Tiled.class).get());
+        List<Entity> matches = new ArrayList<>();
+        for (int i = 0; i < entities.size(); i++) {
+            Entity entity = entities.get(i);
+            Tiled tiled = Tiled.MAPPER.get(entity);
+            if (tiled != null && tiled.getTileId() == localTileId) {
+                matches.add(entity);
+            }
+        }
+        for (Entity match : matches) {
+            engine.removeEntity(match);
+        }
+        return !matches.isEmpty();
+    }
+
     public Entity findEntityByObjectId(int id) {
         for (Entity entity : engine.getEntities()) {
             Tiled tiled = Tiled.MAPPER.get(entity);
@@ -758,27 +793,35 @@ public class TiledAshleyConfigurator {
     }
 
     public void spawnRustySword(float x, float y) {
-        spawnTestWeapon(Item.Type.WEAPON_RUSTY_SWORD, x, y, "weapon_rusty_sword/weapon_rusty_sword");
+        spawnWeaponPickup(Item.Type.WEAPON_RUSTY_SWORD, x, y, "weapon_rusty_sword/weapon_rusty_sword");
     }
 
     public void spawnSword(float x, float y) {
-        spawnTestWeapon(Item.Type.WEAPON_SWORD, x, y, "weapon_sword/weapon_sword");
+        spawnWeaponPickup(Item.Type.WEAPON_SWORD, x, y, "weapon_sword/weapon_sword");
+    }
+
+    public void spawnBow(float x, float y) {
+        spawnWeaponPickup(Item.Type.WEAPON_BOW, x, y, "weapon_bow/weapon_bow");
+    }
+
+    public void spawnMagicWand(float x, float y) {
+        spawnWeaponPickup(Item.Type.WEAPON_MAGIC_WAND, x, y, "weapon_magicWand/weapon_magicWand");
     }
 
     public void spawnFishingRod(float x, float y) {
-        spawnQuestItem(Item.Type.HEIRLOOM_FISHING_ROD, x, y, "jungle_map_key/jungle_map_key");
+        spawnTexturedQuestItem(Item.Type.HEIRLOOM_FISHING_ROD, x, y, TextureAsset.HEIRLOOM_ROD);
     }
 
     public void spawnSacredSpringWater(float x, float y) {
-        spawnQuestItem(Item.Type.SACRED_SPRING_WATER, x, y, "jungle_map_key/jungle_map_key");
+        spawnTexturedQuestItem(Item.Type.SACRED_SPRING_WATER, x, y, TextureAsset.SPRING_WATER);
     }
 
     public void spawnFrozenHeart(float x, float y) {
-        spawnQuestItem(Item.Type.FROZEN_HEART, x, y, "jungle_map_key/jungle_map_key");
+        spawnTexturedQuestItem(Item.Type.FROZEN_HEART, x, y, TextureAsset.FROZEN_HEART);
     }
 
     public void spawnFrostOre(float x, float y) {
-        spawnQuestItem(Item.Type.FROST_IRON_ORE, x, y, "jungle_map_key/jungle_map_key");
+        spawnAtlasQuestItem(Item.Type.FROST_IRON_ORE, x, y, "frost_iron_ore_block/frost_iron_ore_block", Color.WHITE);
     }
 
     public void spawnFrostOreCluster(float centerX, float centerY) {
@@ -790,44 +833,52 @@ public class TiledAshleyConfigurator {
             {-0.5f,  2f  }
         };
         for (float[] offset : offsets) {
-            spawnQuestItem(Item.Type.FROST_IRON_ORE,
-                centerX + offset[0],
-                centerY + offset[1],
-                "jungle_map_key/jungle_map_key");
+            spawnFrostOre(centerX + offset[0], centerY + offset[1]);
         }
     }
 
-    private void spawnQuestItem(Item.Type type, float x, float y, String atlasRegion) {
+    private void spawnTexturedQuestItem(Item.Type type, float x, float y, TextureAsset textureAsset) {
+        Texture texture = assetService != null ? assetService.get(textureAsset) : null;
+        TextureRegion region = texture != null ? new TextureRegion(texture) : null;
+        spawnDynamicQuestItem(type, x, y, region, Color.WHITE);
+    }
+
+    private void spawnAtlasQuestItem(Item.Type type, float x, float y, String atlasRegion, Color tint) {
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegion) : null;
+        if (region == null && atlas != null) {
+            region = atlas.findRegion("potion_health/potion_health");
+        }
+        spawnDynamicQuestItem(type, x, y, region, tint);
+    }
+
+    private void spawnDynamicQuestItem(Item.Type type, float x, float y, TextureRegion region, Color tint) {
         Entity itemEntity = this.engine.createEntity();
 
-        float size = 0.5f;
+        float width = region != null ? region.getRegionWidth() * GdxGame.UNIT_SCALE : 0.5f;
+        float height = region != null ? region.getRegionHeight() * GdxGame.UNIT_SCALE : 0.5f;
         Transform transform = new Transform(
             new Vector2(x, y),
             1,
-            new Vector2(size, size),
+            new Vector2(width, height),
             new Vector2(1f, 1f),
             0f,
             0f
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
-        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegion) : null;
-        if (region == null && atlas != null) {
-            region = atlas.findRegion("potion_health/potion_health");
-        }
         if (region != null) {
-            itemEntity.add(new Graphic(region, Color.CYAN.cpy()));
+            itemEntity.add(new Graphic(region, tint != null ? tint.cpy() : Color.WHITE.cpy()));
         }
 
         BodyDef bodyDef = new BodyDef();
         bodyDef.type = BodyType.StaticBody;
-        bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
+        bodyDef.position.set(x + width * 0.5f, y + height * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
 
         PolygonShape shape = new PolygonShape();
-        shape.setAsBox(size * 0.5f, size * 0.5f);
+        shape.setAsBox(Math.max(0.3f, width * 0.5f), Math.max(0.3f, height * 0.5f));
 
         FixtureDef fixtureDef = new FixtureDef();
         fixtureDef.shape = shape;
@@ -839,6 +890,10 @@ public class TiledAshleyConfigurator {
         itemEntity.add(new Item(type, 1f, SoundAsset.PICKUP));
 
         this.engine.addEntity(itemEntity);
+    }
+
+    private void spawnQuestItem(Item.Type type, float x, float y, String atlasRegion) {
+        spawnAtlasQuestItem(type, x, y, atlasRegion, Color.CYAN);
     }
 
     public void spawnMagicShard(float x, float y) {
@@ -979,36 +1034,37 @@ public class TiledAshleyConfigurator {
         this.engine.addEntity(bombEntity);
     }
 
-    private void spawnTestWeapon(Item.Type type, float x, float y, String atlasRegionName) {
+    private void spawnWeaponPickup(Item.Type type, float x, float y, String atlasRegionName) {
         Entity itemEntity = this.engine.createEntity();
 
-        float size = 0.5f;
+        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
+        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegionName) : null;
+        float width = region != null ? region.getRegionWidth() * GdxGame.UNIT_SCALE : 0.5f;
+        float height = region != null ? region.getRegionHeight() * GdxGame.UNIT_SCALE : 0.5f;
         Transform transform = new Transform(
             new Vector2(x, y),
             1,
-            new Vector2(size, size),
+            new Vector2(width, height),
             new Vector2(1f, 1f),
             0f,
             0f
         );
         itemEntity.add(transform);
 
-        TextureAtlas atlas = assetService != null ? assetService.get(AtlasAsset.OBJECTS) : null;
-        TextureRegion region = atlas != null ? atlas.findRegion(atlasRegionName) : null;
         if (region != null) {
             itemEntity.add(new Graphic(region, Color.WHITE.cpy()));
-        } else if (Gdx.app != null) {
+        } else if (Gdx.app != null && assetService != null) {
             Gdx.app.error("TiledAshleyConfigurator", "Failed to find atlas region: " + atlasRegionName);
         }
 
         BodyDef bodyDef = new BodyDef();
         bodyDef.type = BodyType.StaticBody;
-        bodyDef.position.set(x + size * 0.5f, y + size * 0.5f);
+        bodyDef.position.set(x + width * 0.5f, y + height * 0.5f);
         Body body = this.physicWorld.createBody(bodyDef);
         body.setUserData(itemEntity);
 
         PolygonShape shape = new PolygonShape();
-        shape.setAsBox(size * 0.5f, size * 0.5f);
+        shape.setAsBox(Math.max(0.3f, width * 0.5f), Math.max(0.3f, height * 0.5f));
 
         FixtureDef fixtureDef = new FixtureDef();
         fixtureDef.shape = shape;

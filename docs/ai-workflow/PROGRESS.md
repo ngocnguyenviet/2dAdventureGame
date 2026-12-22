@@ -1,5 +1,15 @@
 # Orca progress
 
+## Codex takeover · 2026-12-23
+
+The owner's quota fallback now applies to N3I and every remaining implementation and revision. Codex GPT-6.3 Astra takes ownership at High, Extra High for complex work. The active Codex implementation worker supersedes the original Antigravity owner line in the N3I task. Continue directly from the existing 12-file worktree patch at da6ed0ea5123f0972aebe8f7428831ae9e51bae3. Inspect and retain useful edits. Keep all original deliverables, testing and review gates. No waiting for Gemini. Codex coordinator reviews separately from the implementation session.
+
+Orca reported HTTP 429 on ctx_c00ed8c72007, task_e7bd059f387e. Gemini usage showed 0% remaining in five hours, 8% weekly. Saved the binary diff, exact files and path list under `/tmp/hawkfish.5Bk2Qyq8/namphong/N3Ireview/` (gemini.patch, gemini.tar, paths.txt, baseline.txt). SHA-256 of `git diff --binary -- assets core lwjgl3` was 99bd07eaa65ece64df6d2324641705983372c21bb64c88d8b8516d2a36ba1269. Orca stopped the dispatch and closed only its supervised terminal. Patch bytes matched after stop.
+
+Partial work includes three ice maps, TextureAsset, QuestManager, SaveData, SaveService, GameScreen, ControllerSystem, ItemSystem, TiledAshleyConfigurator and GameView. No new tests or completion report from Gemini. Codex verified `git diff --check` and `bash gradlew --no-daemon :core:compileJava`. The isolated snapshot built dist and reached the dungeon in the scripted live combat route. Save regression failed at SaveAndQuestRegressionCheck.java:974. See REVIEW_LOG. Complete the implementation, preserve compatible saves, add regression coverage and run the full original task including isolated packaged gameplay. N3I-R remains pending.
+
+Orca dispatch ctx_5ba2719c01e1 timed out before receiving its brief. Released the idle terminal without changing hook trust. Current Codex GPT-6.3 Astra High session took over implementation and performed a separate review pass. No fresh reviewer terminal was available. Full evidence below supersedes the handoff snapshot.
+
 ## Owner redirection to NamPhong
 
 | Work | State | Owner | Evidence and next step |
@@ -14,7 +24,9 @@
 | N3F-R · task_51ec267dfa6a | CHANGES_REQUIRED | Codex | Build, 22,452 assertions, scripted stages 6–13 and legacy Retry passed. Correct the HUD overlap, indistinct inventory coin and overly explicit puzzle solutions. Ice remains gated. |
 | N3F revision 1 · task_802de4fd7697 | APPROVED | Antigravity Neon High | ctx_86f5ae4b45e6. Corrected GameView, TextureAsset, three Stone Tables and regressions. |
 | N3F-R after revision 1 · task_51ec267dfa6a | APPROVED | Codex | 22,378 assertions, 161 packaged assets, both desktop routes passed. See namphong/n3f. Sword rendering deferred to W1. |
-| N3I, E1, W1 | PENDING | Antigravity, Codex review | Verify the ice forge, conclude the dungeon, polish weapon interactions in separate gates. |
+| N3I · task_e7bd059f387e | APPROVED | Gemini Neon High then Codex GPT-6.3 Astra High | Three ice maps, forge, training, inventory icons and gate. Fixed native flag preservation and added tests. |
+| N3I-R · task_fce90206f173 | APPROVED | Codex High | 22,393 checks, legacy stage 20 and 12 loads, wand kill and dungeon arrival. See namphong/n3i. |
+| E1, W1 | PENDING | Codex GPT-6.3 Astra, separate Codex review | Conclude the dungeon and polish weapon interactions in separate gates. |
 
 After D1 revision 1 the owner requested transferring recent work to NamPhong. GitHub main 5c0f5f7 already includes C1 through PR #17. The original D1 revision is preserved for selective porting and has no independent approval on this branch. Review the adapted village on NamPhong against the group's own quest and persistence model. Do not launch the previous F1 plan on improve-libgdx-game.
 

@@ -22,6 +22,9 @@ public class QuestManager {
     public static final int MAX_STAGE = 20;
     public static final int REQUIRED_SLIMES = 4;
     public static final int REQUIRED_FROST_ORE = 5;
+    private static final int SNOW_SPRITE_TILE_ID = 19;
+    private static final float FROZEN_HEART_FALLBACK_X = 12.25f;
+    private static final float FROZEN_HEART_FALLBACK_Y = 3.0f;
 
     // Separate village investigation progress tracked ONLY within native stage 6
     public static final int INVESTIGATION_NOT_STARTED = 0;
@@ -45,6 +48,9 @@ public class QuestManager {
     private boolean hasSacredSpringWater = false;
     private boolean hasFrozenHeart = false;
     private boolean fishingRodSpawned = false;
+    private boolean snowSpriteDefeated = false;
+    private boolean bowTrainingOffered = false;
+    private boolean wandRewardOffered = false;
     private boolean forestCoinCollected = false;
     private boolean forestCupCollected = false;
     private boolean forestKeyCollected = false;
@@ -58,11 +64,36 @@ public class QuestManager {
         updateQuestHUD();
     }
     public boolean isHasSacredSpringWater() { return hasSacredSpringWater; }
-    public void setHasSacredSpringWater(boolean hasSacredSpringWater) { this.hasSacredSpringWater = hasSacredSpringWater; }
+    public void setHasSacredSpringWater(boolean hasSacredSpringWater) {
+        this.hasSacredSpringWater = hasSacredSpringWater;
+        updateQuestHUD();
+    }
     public boolean isHasFrozenHeart() { return hasFrozenHeart; }
-    public void setHasFrozenHeart(boolean hasFrozenHeart) { this.hasFrozenHeart = hasFrozenHeart; }
+    public void setHasFrozenHeart(boolean hasFrozenHeart) {
+        this.hasFrozenHeart = hasFrozenHeart;
+        if (hasFrozenHeart) {
+            this.snowSpriteDefeated = true;
+        }
+        updateQuestHUD();
+    }
     public boolean isFishingRodSpawned() { return fishingRodSpawned; }
     public void setFishingRodSpawned(boolean fishingRodSpawned) { this.fishingRodSpawned = fishingRodSpawned; }
+    public boolean isSnowSpriteDefeated() { return snowSpriteDefeated; }
+    public void setSnowSpriteDefeated(boolean snowSpriteDefeated) {
+        this.snowSpriteDefeated = snowSpriteDefeated;
+        updateQuestHUD();
+    }
+    public boolean isBowTrainingOffered() { return bowTrainingOffered; }
+    public void setBowTrainingOffered(boolean bowTrainingOffered) { this.bowTrainingOffered = bowTrainingOffered; }
+    public boolean isWandRewardOffered() { return wandRewardOffered; }
+    public void setWandRewardOffered(boolean wandRewardOffered) { this.wandRewardOffered = wandRewardOffered; }
+
+    public void restoreIceWorldExtras(boolean snowSpriteDefeated, boolean bowTrainingOffered, boolean wandRewardOffered) {
+        this.snowSpriteDefeated = snowSpriteDefeated || this.hasFrozenHeart || this.currentStage >= 19;
+        this.bowTrainingOffered = bowTrainingOffered;
+        this.wandRewardOffered = wandRewardOffered;
+        updateQuestHUD();
+    }
 
     public boolean isForestCoinCollected() { return forestCoinCollected; }
     public boolean isForestCupCollected() { return forestCupCollected; }
@@ -186,6 +217,9 @@ public class QuestManager {
         this.hasSacredSpringWater = false;
         this.hasFrozenHeart = false;
         this.fishingRodSpawned = false;
+        this.snowSpriteDefeated = false;
+        this.bowTrainingOffered = false;
+        this.wandRewardOffered = false;
         this.forestCoinCollected = false;
         this.forestCupCollected = false;
         this.forestKeyCollected = false;
@@ -254,13 +288,18 @@ public class QuestManager {
             if (this.frostOreCount >= REQUIRED_FROST_ORE) {
                 clampedStage = 15;
             }
+        } else if (clampedStage >= 15) {
+            this.frostOreCount = REQUIRED_FROST_ORE;
         } else {
             this.frostOreCount = clampedOres;
         }
 
-        this.hasSacredSpringWater = hasSacredSpringWater;
-        this.hasFrozenHeart = hasFrozenHeart;
-        this.fishingRodSpawned = fishingRodSpawned;
+        this.hasSacredSpringWater = hasSacredSpringWater || clampedStage >= 19;
+        this.hasFrozenHeart = hasFrozenHeart || clampedStage >= 19;
+        this.fishingRodSpawned = fishingRodSpawned || clampedStage >= 17;
+        this.snowSpriteDefeated = this.hasFrozenHeart || clampedStage >= 19;
+        this.bowTrainingOffered = false;
+        this.wandRewardOffered = false;
         this.currentStage = clampedStage;
         if (clampedStage >= 9) {
             this.forestCoinCollected = true;
@@ -308,9 +347,16 @@ public class QuestManager {
         if (currentStage == 15) return "Help the Fisherman";
         if (currentStage == 16) return "Find the Fishing Rod";
         if (currentStage == 17) return "Return the Fishing Rod";
-        if (currentStage == 18) return "Find the Frozen Heart";
-        if (currentStage == 19) return "All Materials Gathered";
-        if (currentStage == 20) return "The Glacial Blade";
+        if (currentStage == 18) {
+            if (!hasSacredSpringWater) return "Take Sacred Spring Water";
+            return snowSpriteDefeated ? "Claim the Frozen Heart" : "Defeat the Snow Sprite";
+        }
+        if (currentStage == 19) return "Forge the Glacial Blade";
+        if (currentStage == 20) {
+            if (!playerOwnsGlacialBlade(player)) return "Claim the Glacial Blade";
+            if (!playerHasGoldKey(player)) return "Need the Golden Key";
+            return "Enter the Dark Dungeon";
+        }
         return "All Quests Completed";
     }
 
@@ -362,16 +408,76 @@ public class QuestManager {
             case 10 -> "Return north to the Village Chief with the Golden Key to report and unlock the Ice Land route.";
             case 11 -> "Pick up the Magic Shard next to the Village Chief.";
             case 12 -> "Use the Magic Shard at the northern village portal to enter the Ice Land.";
-            case 13 -> "Find the Legendary Blacksmith in the frozen highlands (ice_map3).";
-            case 14 -> "Mine 5 Frost-Iron Ore blocks at the Northern Quarry (near the dungeon gate) (collected: " + frostOreCount + "/5).";
-            case 15 -> "Help the Fisherman to obtain the Sacred Spring Water.";
-            case 16 -> "Find the Heirloom Fishing Rod hidden somewhere on the map!";
-            case 17 -> "Return the Fishing Rod to the Fisherman.";
-            case 18 -> "Find the Frozen Heart near where the Snow Sprite rests.";
-            case 19 -> "Return to the Blacksmith — you have all the materials!";
-            case 20 -> "The Glacial Blade is forged! Head to the Dark Dungeon.";
+            case 13 -> "Cross Ice Land north to Ice 3 and press E to speak with the Blacksmith. (Optional: train with Fighter White on Ice 1.)";
+            case 14 -> "Collect 5 Frost-Iron Ore blocks scattered across Ice 3 (Collected: " + frostOreCount + "/5).";
+            case 15 -> "Travel south to Ice 2 and press E to speak with the Fisherman by the frozen lake.";
+            case 16 -> "Find and pick up the Heirloom Fishing Rod blown northeast of the frozen lake on Ice 2.";
+            case 17 -> "Return the Heirloom Fishing Rod to the Fisherman by the frozen lake on Ice 2 (press E).";
+            case 18 -> {
+                if (!hasSacredSpringWater) {
+                    yield "Pick up the Sacred Spring Water beside the Fisherman on Ice 2.";
+                }
+                if (snowSpriteDefeated) {
+                    yield "Travel to Ice 1 and pick up the Frozen Heart where the Snow Sprite fell in the southwest.";
+                }
+                yield "Return to Ice 1, defeat the Snow Sprite in the southwest snowfield, and pick up its Frozen Heart.";
+            }
+            case 19 -> "Return north to the Blacksmith on Ice 3 with Frost-Iron, Sacred Spring Water, and the Frozen Heart.";
+            case 20 -> {
+                if (!playerOwnsGlacialBlade(player)) {
+                    yield "Press E beside the Blacksmith on Ice 3 to pick up the forged Glacial Blade before entering the Dark Dungeon.";
+                }
+                if (!playerHasGoldKey(player)) {
+                    yield "Glacial Blade claimed! Retrieve the Golden Key from the Forest Spirit to enter the Dark Dungeon on Ice 3.";
+                }
+                yield "Glacial Blade claimed! Bring your Golden Key to the Dark Dungeon gate in northwest Ice 3 (press V to switch weapons).";
+            }
             default -> "No active quest.";
         };
+    }
+
+    private static boolean playerOwnsGlacialBlade(Entity playerEntity) {
+        if (playerEntity == null) return false;
+        CombatState cs = CombatState.MAPPER.get(playerEntity);
+        return cs != null && cs.getUnlockedWeapons().contains(Weapon.SWORD);
+    }
+
+    private static boolean playerHasGoldKey(Entity playerEntity) {
+        if (playerEntity == null) return false;
+        Inventory inv = Inventory.MAPPER.get(playerEntity);
+        return inv != null && inv.getItemCount(Item.Type.GOLD_KEY) > 0;
+    }
+
+    /**
+     * Checks whether a portal transition is blocked and returns a bounded ASCII guidance banner,
+     * or null when travel is allowed.
+     */
+    public String checkPortalGate(MapAsset currentMap, MapAsset targetMap, Entity player) {
+        String villageGate = checkVillageExitGate(currentMap, targetMap, player);
+        if (villageGate != null) {
+            return villageGate;
+        }
+        if (currentMap == MapAsset.ICEMAP3 && targetMap == MapAsset.DUNGEONMAP2) {
+            boolean hasGoldKey = playerHasGoldKey(player);
+            boolean ownsSword = playerOwnsGlacialBlade(player);
+            if (hasGoldKey && currentStage >= 20 && ownsSword) {
+                return null;
+            }
+            if (!hasGoldKey && currentStage < 20) {
+                return "[RED]Sealed! Needs the Golden Key and the forged Glacial Blade![]";
+            }
+            if (!hasGoldKey && !ownsSword) {
+                return "[RED]Sealed! Needs the Golden Key and the Glacial Blade beside the Blacksmith![]";
+            }
+            if (!hasGoldKey) {
+                return "[RED]Sealed! Requires the Golden Key from the Forest Spirit![]";
+            }
+            if (currentStage < 20) {
+                return "[YELLOW]Sealed! Forge the Glacial Blade with the Blacksmith first![]";
+            }
+            return "[YELLOW]Pick up the Glacial Blade beside the Blacksmith first (press E)![]";
+        }
+        return null;
     }
 
     /**
@@ -430,8 +536,10 @@ public class QuestManager {
             if (cs != null && cs.getUnlockedWeapons().contains(Weapon.RUSTY_SWORD)) {
                 setStage(6);
                 showFloating("[YELLOW]Consult the Monk in the northeast![]");
+                return;
             }
         }
+        updateQuestHUD();
     }
 
     public void checkMapEnter(String mapName, Entity player) {
@@ -447,44 +555,7 @@ public class QuestManager {
         }
         if (currentStage == 12 && "ICEMAP1".equalsIgnoreCase(mapName)) {
             setStage(13);
-            showFloating("[RAINBOW]Got new quest![]");
-        }
-
-        // Ice World map transitions: respawn dynamic quest items if needed without duplicating
-        if ("ICEMAP2".equalsIgnoreCase(mapName) && configurator != null) {
-            if (currentStage == 16) {
-                Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
-                boolean hasRod = inv != null && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0;
-                if (!hasRod && !configurator.hasItemOfType(Item.Type.HEIRLOOM_FISHING_ROD)) {
-                    Entity fisherman = configurator.findNpcByName("fisher_man");
-                    if (fisherman != null) {
-                        Transform npcT = Transform.MAPPER.get(fisherman);
-                        if (npcT != null) {
-                            configurator.spawnFishingRod(
-                                npcT.getPosition().x + 4.5f,
-                                npcT.getPosition().y - 3f
-                            );
-                            fishingRodSpawned = true;
-                        }
-                    }
-                }
-            }
-        } else if ("ICEMAP1".equalsIgnoreCase(mapName) && configurator != null) {
-            if (currentStage == 18 && !hasFrozenHeart) {
-                Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
-                boolean carriesHeart = inv != null && inv.getItemCount(Item.Type.FROZEN_HEART) > 0;
-                if (!carriesHeart && !configurator.hasItemOfType(Item.Type.FROZEN_HEART)) {
-                    Entity snowSprite = configurator.findEntityByObjectId(33);
-                    if (snowSprite != null) {
-                        Transform spriteT = Transform.MAPPER.get(snowSprite);
-                        if (spriteT != null) {
-                            configurator.spawnFrozenHeart(spriteT.getPosition().x + 1f, spriteT.getPosition().y);
-                        }
-                    } else {
-                        configurator.spawnFrozenHeart(12f + 1f, 18f);
-                    }
-                }
-            }
+            showFloating("[GOLD]Entered Ice Land! Seek the Blacksmith on Ice 3![]");
         }
     }
 
@@ -524,6 +595,28 @@ public class QuestManager {
                 if (inv.getItemCount(Item.Type.SILVER_KEY) > 0) {
                     forestKeyCollected = true;
                 }
+                if (currentStage <= 14) {
+                    int invOre = inv.getItemCount(Item.Type.FROST_IRON_ORE);
+                    if (invOre > frostOreCount) {
+                        frostOreCount = Math.min(REQUIRED_FROST_ORE, invOre);
+                    }
+                    if (currentStage == 14 && frostOreCount >= REQUIRED_FROST_ORE) {
+                        setStage(15);
+                    }
+                }
+                if (currentStage == 16 && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0) {
+                    setStage(17);
+                }
+                if (inv.getItemCount(Item.Type.SACRED_SPRING_WATER) > 0) {
+                    hasSacredSpringWater = true;
+                }
+                if (inv.getItemCount(Item.Type.FROZEN_HEART) > 0) {
+                    hasFrozenHeart = true;
+                    snowSpriteDefeated = true;
+                }
+                if (currentStage == 18 && hasSacredSpringWater && hasFrozenHeart) {
+                    setStage(19);
+                }
             }
         }
 
@@ -545,7 +638,7 @@ public class QuestManager {
                 if (forestCoinCollected || currentStage >= 9) {
                     configurator.removeNpcByName("coin3");
                 }
-                if (currentStage == 9) {
+                if (currentStage >= 9) {
                     Entity spiritEntity = configurator.findNpcByName("Forest_Spirit");
                     ensureUnclaimedGoldKey(spiritEntity, player);
                 }
@@ -557,12 +650,38 @@ public class QuestManager {
                 if (forestKeyCollected || currentStage >= 9) {
                     configurator.markChestOpenByName("chest1");
                 }
+            } else if ("ICEMAP1".equalsIgnoreCase(mapName)) {
+                if (RespawnState.getInstance().isRespawning("ICEMAP1_33")) {
+                    snowSpriteDefeated = true;
+                }
+                if (snowSpriteDefeated || hasFrozenHeart || currentStage >= 19) {
+                    configurator.removeEntitiesByTileId(SNOW_SPRITE_TILE_ID);
+                }
+                if (currentStage == 18 && hasSacredSpringWater && !hasFrozenHeart && snowSpriteDefeated) {
+                    ensureUnclaimedFrozenHeart(player);
+                }
+                if (currentStage >= 13 && bowTrainingOffered) {
+                    Entity fighter = configurator.findNpcByName("FighterWhite");
+                    if (fighter == null) {
+                        fighter = configurator.findNpcByName("fighter_white");
+                    }
+                    ensureUnclaimedBow(fighter, player);
+                }
             } else if ("ICEMAP2".equalsIgnoreCase(mapName)) {
+                Entity fisherman = configurator.findNpcByName("fisher_man");
+                if (currentStage == 16) {
+                    ensureUnclaimedFishingRod(fisherman, player);
+                }
                 if (currentStage == 18 && !hasSacredSpringWater) {
-                    Entity fisherman = configurator.findNpcByName("fisher_man");
                     ensureUnclaimedSacredWater(fisherman, player);
                 }
+                if (currentStage >= 18 && hasSacredSpringWater && wandRewardOffered) {
+                    ensureUnclaimedMagicWand(fisherman, player);
+                }
             } else if ("ICEMAP3".equalsIgnoreCase(mapName)) {
+                if (currentStage >= 15 || frostOreCount >= REQUIRED_FROST_ORE) {
+                    configurator.removeItemsOfType(Item.Type.FROST_IRON_ORE);
+                }
                 if (currentStage == 20) {
                     Entity blacksmith = configurator.findNpcByName("black_smith");
                     ensureUnclaimedGlacialBlade(blacksmith, player);
@@ -653,7 +772,7 @@ public class QuestManager {
     }
 
     private void ensureUnclaimedGoldKey(Entity spiritEntity, Entity player) {
-        if (configurator == null || spiritEntity == null || player == null || currentStage != 9) {
+        if (configurator == null || spiritEntity == null || player == null || currentStage < 9) {
             return;
         }
         Inventory inv = Inventory.MAPPER.get(player);
@@ -662,6 +781,22 @@ public class QuestManager {
             Transform npcT = Transform.MAPPER.get(spiritEntity);
             if (npcT != null) {
                 configurator.spawnGoldKey(npcT.getPosition().x + 1f, npcT.getPosition().y);
+            }
+        }
+    }
+
+    private void ensureUnclaimedFishingRod(Entity fishermanEntity, Entity player) {
+        if (configurator == null || fishermanEntity == null || player == null) {
+            return;
+        }
+        Inventory inv = Inventory.MAPPER.get(player);
+        boolean hasRod = inv != null && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0;
+        if (!hasRod && !configurator.hasItemOfType(Item.Type.HEIRLOOM_FISHING_ROD)) {
+            Transform npcT = Transform.MAPPER.get(fishermanEntity);
+            if (npcT != null) {
+                // Clear open snow northeast of the frozen lake on Ice 2 (19.52, 10.08)
+                configurator.spawnFishingRod(npcT.getPosition().x + 6.5f, npcT.getPosition().y + 3.0f);
+                fishingRodSpawned = true;
             }
         }
     }
@@ -675,8 +810,21 @@ public class QuestManager {
         if (!hasWater && !configurator.hasItemOfType(Item.Type.SACRED_SPRING_WATER)) {
             Transform npcT = Transform.MAPPER.get(fishermanEntity);
             if (npcT != null) {
-                configurator.spawnSacredSpringWater(npcT.getPosition().x + 0.5f, npcT.getPosition().y);
+                // Clear dry snow immediately west of the Fisherman on Ice 2 (12.02, 7.08)
+                configurator.spawnSacredSpringWater(npcT.getPosition().x - 1.0f, npcT.getPosition().y);
             }
+        }
+    }
+
+    private void ensureUnclaimedFrozenHeart(Entity player) {
+        if (configurator == null || player == null || currentStage != 18
+            || !hasSacredSpringWater || hasFrozenHeart || !snowSpriteDefeated) {
+            return;
+        }
+        Inventory inv = Inventory.MAPPER.get(player);
+        boolean carriesHeart = inv != null && inv.getItemCount(Item.Type.FROZEN_HEART) > 0;
+        if (!carriesHeart && !configurator.hasItemOfType(Item.Type.FROZEN_HEART)) {
+            configurator.spawnFrozenHeart(FROZEN_HEART_FALLBACK_X, FROZEN_HEART_FALLBACK_Y);
         }
     }
 
@@ -689,10 +837,46 @@ public class QuestManager {
         Transform npcT = Transform.MAPPER.get(blacksmithEntity);
         if (npcT == null) return;
 
-        float bladeX = npcT.getPosition().x - 1f;
+        // Clear snow west of Blacksmith on Ice 3 (19.58, 13.27)
+        float bladeX = npcT.getPosition().x - 1.5f;
         float bladeY = npcT.getPosition().y;
-        if (!ownsSword && !configurator.hasNpcNamedNear(Item.Type.WEAPON_SWORD.name(), bladeX, bladeY, 0.75f)) {
+        if (!ownsSword && !configurator.hasNpcNamedNear(Item.Type.WEAPON_SWORD.name(), bladeX, bladeY, 1.0f)) {
             configurator.spawnSword(bladeX, bladeY);
+        }
+    }
+
+    private void ensureUnclaimedBow(Entity fighterEntity, Entity player) {
+        if (configurator == null || fighterEntity == null || player == null || currentStage < 13) {
+            return;
+        }
+        CombatState cs = CombatState.MAPPER.get(player);
+        boolean ownsBow = cs != null && cs.getUnlockedWeapons().contains(Weapon.BOW);
+        Transform npcT = Transform.MAPPER.get(fighterEntity);
+        if (npcT == null) return;
+
+        // Clear snow southeast of FighterWhite on Ice 1 (17.61, 5.48)
+        float bowX = npcT.getPosition().x + 1.5f;
+        float bowY = npcT.getPosition().y - 1.2f;
+        if (!ownsBow && !configurator.hasNpcNamedNear(Item.Type.WEAPON_BOW.name(), bowX, bowY, 1.0f)) {
+            configurator.spawnBow(bowX, bowY);
+        }
+    }
+
+    private void ensureUnclaimedMagicWand(Entity fishermanEntity, Entity player) {
+        if (configurator == null || fishermanEntity == null || player == null
+            || currentStage < 18 || !hasSacredSpringWater) {
+            return;
+        }
+        CombatState cs = CombatState.MAPPER.get(player);
+        boolean ownsWand = cs != null && cs.getUnlockedWeapons().contains(Weapon.MAGIC_WAND);
+        Transform npcT = Transform.MAPPER.get(fishermanEntity);
+        if (npcT == null) return;
+
+        // Clear snow northwest of Fisherman on Ice 2 (11.52, 8.28), clear of Sacred Spring Water
+        float wandX = npcT.getPosition().x - 1.5f;
+        float wandY = npcT.getPosition().y + 1.2f;
+        if (!ownsWand && !configurator.hasNpcNamedNear(Item.Type.WEAPON_MAGIC_WAND.name(), wandX, wandY, 1.0f)) {
+            configurator.spawnMagicWand(wandX, wandY);
         }
     }
 
@@ -796,22 +980,40 @@ public class QuestManager {
     }
 
     public void onSnowSpriteDefeated(float x, float y) {
-        if (currentStage == 18 && !hasFrozenHeart && configurator != null
+        this.snowSpriteDefeated = true;
+        if (currentStage == 18 && hasSacredSpringWater && !hasFrozenHeart && configurator != null
             && !configurator.hasItemOfType(Item.Type.FROZEN_HEART)) {
-            configurator.spawnFrozenHeart(x, y);
-            showFloating("[RAINBOW]The Snow Sprite dropped the Frozen Heart![]");
+            float dropX = (Float.isFinite(x) && x >= 1f && x <= 28.5f) ? (x + 0.25f) : FROZEN_HEART_FALLBACK_X;
+            float dropY = (Float.isFinite(y) && y >= 1f && y <= 18.5f) ? (y + 0.25f) : FROZEN_HEART_FALLBACK_Y;
+            configurator.spawnFrozenHeart(dropX, dropY);
+            showFloating("[GOLD]Snow Sprite defeated! Pick up the Frozen Heart![]");
+        } else if (currentStage == 18 && !hasSacredSpringWater) {
+            showFloating("[YELLOW]Snow Sprite defeated! Take Sacred Spring Water on Ice 2 first![]");
+        } else {
+            showFloating("[CYAN]Snow Sprite defeated![]");
         }
+        updateQuestHUD();
     }
 
     public void checkFrostOrePickup(Entity player) {
         this.player = player;
-        if (currentStage == 14) {
-            frostOreCount = Math.min(REQUIRED_FROST_ORE, frostOreCount + 1);
+        Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
+        int invOre = inv != null ? inv.getItemCount(Item.Type.FROST_IRON_ORE) : 0;
+        if (currentStage < 14) {
+            frostOreCount = Math.min(REQUIRED_FROST_ORE, Math.max(frostOreCount + 1, invOre));
             updateQuestHUD();
-            showFloating("[RAINBOW]Frost-Iron Ore: " + frostOreCount + "/5[]");
+            showFloating("[CYAN]Frost-Iron Ore found (" + frostOreCount + "/5). Speak with the Blacksmith![]");
+        } else if (currentStage == 14) {
+            frostOreCount = Math.min(REQUIRED_FROST_ORE, Math.max(frostOreCount + 1, invOre));
             if (frostOreCount >= REQUIRED_FROST_ORE) {
                 setStage(15);
-                showFloating("[RAINBOW]Ores collected![]");
+                if (configurator != null) {
+                    configurator.removeItemsOfType(Item.Type.FROST_IRON_ORE);
+                }
+                showFloating("[GOLD]All 5 Frost-Iron Ores mined! Help the Fisherman on Ice 2![]");
+            } else {
+                updateQuestHUD();
+                showFloating("[CYAN]Frost-Iron Ore: " + frostOreCount + "/5[]");
             }
         }
     }
@@ -820,27 +1022,50 @@ public class QuestManager {
         this.player = player;
         if (currentStage == 16) {
             setStage(17);
-            showFloating("[RAINBOW]Found the Fishing Rod![]");
+            showFloating("[GOLD]Found Heirloom Fishing Rod! Return to the Fisherman![]");
+        } else {
+            updateQuestHUD();
         }
     }
 
     public void checkSacredWaterPickup(Entity player) {
         this.player = player;
-        if (currentStage == 17 || currentStage == 18) {
-            hasSacredSpringWater = true;
-            if (currentStage == 17) {
-                setStage(18);
+        hasSacredSpringWater = true;
+        if (currentStage == 17) {
+            setStage(18);
+        }
+        Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
+        boolean carriesHeart = inv != null && inv.getItemCount(Item.Type.FROZEN_HEART) > 0;
+        if (currentStage == 18) {
+            if (hasFrozenHeart || carriesHeart) {
+                hasFrozenHeart = true;
+                snowSpriteDefeated = true;
+                setStage(19);
+                showFloating("[GOLD]Sacred Spring Water taken! Return to the Blacksmith on Ice 3![]");
+            } else if (snowSpriteDefeated) {
+                updateQuestHUD();
+                showFloating("[GOLD]Sacred Spring Water taken! Claim the Frozen Heart on Ice 1![]");
+            } else {
+                updateQuestHUD();
+                showFloating("[GOLD]Sacred Spring Water taken! Defeat the Snow Sprite on Ice 1![]");
             }
-            showFloating("[RAINBOW]Obtained Sacred Spring Water! Find the Frozen Heart![]");
+        } else {
+            updateQuestHUD();
         }
     }
 
     public void checkFrozenHeartPickup(Entity player) {
         this.player = player;
-        if (currentStage == 18) {
-            hasFrozenHeart = true;
+        hasFrozenHeart = true;
+        snowSpriteDefeated = true;
+        if (currentStage == 18 && hasSacredSpringWater) {
             setStage(19);
-            showFloating("[RAINBOW]Obtained the Frozen Heart! Return to the Blacksmith![]");
+            showFloating("[GOLD]Frozen Heart claimed! Return to the Blacksmith on Ice 3![]");
+        } else if (currentStage == 18) {
+            updateQuestHUD();
+            showFloating("[YELLOW]Frozen Heart claimed! Still need Sacred Spring Water on Ice 2![]");
+        } else {
+            updateQuestHUD();
         }
     }
 
@@ -863,6 +1088,8 @@ public class QuestManager {
             handleBlacksmith(npc, npcEntity, player);
         } else if ("fisher_man".equalsIgnoreCase(npc.getName())) {
             handleFisherman(npc, npcEntity, player);
+        } else if ("FighterWhite".equalsIgnoreCase(npc.getName()) || "fighter_white".equalsIgnoreCase(npc.getName())) {
+            handleFighterWhite(npc, npcEntity, player);
         } else if ("Forest_Spirit".equalsIgnoreCase(npc.getName())) {
             handleForestSpirit(npc, npcEntity, player);
         }
@@ -1286,9 +1513,17 @@ public class QuestManager {
                 ensureUnclaimedGoldKey(npcEntity, player);
             }
         } else {
-            npc.setDialogue(new String[]{
-                "[IDLE]Carry the Golden Key back north to the Village Chief. He is waiting for you."
-            });
+            if (!alreadyHasGoldKey) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Lost the Golden Key? I left a replacement beside me.",
+                    "[IDLE]Pick up the Golden Key before challenging the sealed cave."
+                });
+                ensureUnclaimedGoldKey(npcEntity, player);
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Carry the Golden Key back north to the Village Chief. He is waiting for you."
+                });
+            }
         }
     }
 
@@ -1311,80 +1546,126 @@ public class QuestManager {
     private void handleBlacksmith(Npc npc, Entity npcEntity, Entity player) {
         if (currentStage < 13) {
             npc.setDialogue(new String[]{
-                "[IDLE]Who are you? This is no place for the weak. Come back when you're stronger."
+                "[IDLE]Who are you? This highland forge is no place for the unprepared.",
+                "[IDLE]Earn the Village Chief's trust and cross the northern portal first."
             });
             return;
         }
 
+        Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
+        int invOres = inv != null ? inv.getItemCount(Item.Type.FROST_IRON_ORE) : 0;
+
         if (currentStage == 13) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Player: Excuse me... are you the Legendary Blacksmith?",
-                "[IDLE]Blacksmith: Legendary? Hah, just an old man who likes pounding iron.",
-                "[IDLE]Blacksmith: A human brat managed to withstand the cold to get here...",
-                "[IDLE]Blacksmith: What do you want?",
-                "[IDLE]Player: I need a weapon strong enough to break the seal...",
-                "[IDLE]Player: ...and defeat the monsters in the Dark Dungeon to save my village!",
-                "[IDLE]Blacksmith: With that piece of rusty junk?",
-                "[IDLE]Blacksmith: Fine, I can forge a masterpiece for you.",
-                "[IDLE]Blacksmith: But my forge has run completely dry of rare materials.",
-                "[IDLE]Blacksmith: If you want a powerful weapon, you'll have to find the materials yourself!",
-                "[IDLE]Blacksmith: First, mine 5 Frost-Iron Ore blocks at the Northern Quarry.",
-                "[IDLE]Blacksmith: The quarry is near the dungeon gate. Go on, find those ores!"
-            });
-            frostOreCount = 0;
-            hasSacredSpringWater = false;
-            hasFrozenHeart = false;
-            fishingRodSpawned = false;
-            setStage(14);
-            showFloating("[RAINBOW]Got new quest![]");
+            int priorOres = Math.min(REQUIRED_FROST_ORE, Math.max(frostOreCount, invOres));
+            frostOreCount = priorOres;
+            if (priorOres >= REQUIRED_FROST_ORE) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]A rusty blade will not break the Dark Dungeon or bring back your village cure.",
+                    "[IDLE]I see you already mined all 5 Frost-Iron Ore blocks across these highlands!",
+                    "[IDLE]Next, travel south to Ice 2 and help the Fisherman for Sacred Spring Water."
+                });
+                setStage(15);
+                if (configurator != null) {
+                    configurator.removeItemsOfType(Item.Type.FROST_IRON_ORE);
+                }
+                showFloating("[GOLD]5/5 Frost-Iron Ore ready! Visit the Fisherman on Ice 2![]");
+            } else if (priorOres > 0) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]A rusty blade will not survive the Dark Dungeon or save your village.",
+                    "[IDLE]I can forge the Glacial Blade, and you already hold " + priorOres + "/5 Frost-Iron Ore.",
+                    "[IDLE]Collect the remaining " + (REQUIRED_FROST_ORE - priorOres) + " Frost-Iron Ore blocks scattered across Ice 3."
+                });
+                setStage(14);
+                showFloating("[YELLOW]Mine Frost-Iron Ore on Ice 3 (" + priorOres + "/5)![]");
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You want a blade strong enough for the Dark Dungeon and your village cure?",
+                    "[IDLE]That rusty steel will shatter. I can forge the Glacial Blade if you bring rare materials.",
+                    "[IDLE]First, collect 5 Frost-Iron Ore blocks scattered across these Ice 3 highlands."
+                });
+                setStage(14);
+                showFloating("[YELLOW]Collect 5 Frost-Iron Ore blocks on Ice 3![]");
+            }
             return;
         }
 
         if (currentStage == 14) {
+            int currentOres = Math.min(REQUIRED_FROST_ORE, Math.max(frostOreCount, invOres));
+            if (currentOres >= REQUIRED_FROST_ORE) {
+                frostOreCount = REQUIRED_FROST_ORE;
+                setStage(15);
+                if (configurator != null) {
+                    configurator.removeItemsOfType(Item.Type.FROST_IRON_ORE);
+                }
+                npc.setDialogue(new String[]{
+                    "[IDLE]All 5 Frost-Iron Ores gathered! Now head south to Ice 2.",
+                    "[IDLE]Speak with the Fisherman by the frozen lake to obtain Sacred Spring Water."
+                });
+                showFloating("[GOLD]All 5 Frost-Iron Ores mined! Help the Fisherman on Ice 2![]");
+                return;
+            }
+            frostOreCount = currentOres;
             npc.setDialogue(new String[]{
-                "[IDLE]Blacksmith: Still gathering?",
-                "[IDLE]Blacksmith: I need 5 Frost-Iron Ore blocks from the Northern Quarry.",
-                "[IDLE]Blacksmith: The quarry is near the dungeon gate.",
-                "[IDLE]Blacksmith: You have collected: " + frostOreCount + "/5."
+                "[IDLE]Still mining? I need 5 Frost-Iron Ore blocks from across Ice 3.",
+                "[IDLE]You have collected " + frostOreCount + "/5 so far."
             });
             return;
         }
 
         if (currentStage == 15 || currentStage == 16 || currentStage == 17) {
             npc.setDialogue(new String[]{
-                "[IDLE]Blacksmith: Have you met the Fisherman yet?",
-                "[IDLE]Blacksmith: He should be near the frozen lake.",
-                "[IDLE]Blacksmith: Go help him to obtain the Sacred Spring Water."
+                "[IDLE]You have the Frost-Iron Ore. Travel south to Ice 2 by the frozen lake.",
+                "[IDLE]Help the Fisherman there to earn the Sacred Spring Water."
             });
             return;
         }
 
         if (currentStage == 18) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Blacksmith: Almost there. You have the ore and the water.",
-                "[IDLE]Blacksmith: Now you need to find the Frozen Heart...",
-                "[IDLE]Blacksmith: ...near where the Snow Sprite rests."
-            });
+            if (!hasSacredSpringWater) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Do not leave the Sacred Spring Water behind on Ice 2.",
+                    "[IDLE]Pick it up beside the Fisherman before hunting the Snow Sprite on Ice 1."
+                });
+            } else if (snowSpriteDefeated) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You have the ore and water, and the Snow Sprite has fallen.",
+                    "[IDLE]Return to Ice 1 and pick up its Frozen Heart in the southwest snowfield."
+                });
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Good, you have the ore and Sacred Spring Water.",
+                    "[IDLE]Now return to Ice 1, defeat the Snow Sprite in the southwest, and bring its Frozen Heart."
+                });
+            }
             return;
         }
 
         if (currentStage == 19) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Blacksmith: You actually found everything? I'm genuinely impressed.",
-                "[IDLE]Blacksmith: Stand back... this will take a moment.",
-                "[IDLE]Blacksmith: The forge hasn't burned this hot in decades.",
-                "[IDLE]Blacksmith: Here it is — the Glacial Blade.",
-                "[IDLE]Blacksmith: Forged from Frost-Iron and quenched in Sacred Spring Water.",
-                "[IDLE]Blacksmith: The Frozen Heart is sealed within its core.",
-                "[IDLE]Blacksmith: This weapon carries the fury of the blizzard...",
-                "[IDLE]Blacksmith: ...and the purity of sacred waters. No seal can withstand its edge.",
-                "[IDLE]Blacksmith: With this blade, the Dark Dungeon's seal will crumble.",
-                "[IDLE]Blacksmith: Go, young warrior — the fate of your village rests with you!"
-            });
+            boolean alreadyOwnsSword = playerOwnsGlacialBlade(player);
+            if (alreadyOwnsSword) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Frost-Iron, Sacred Spring Water, and the Frozen Heart! Fine work.",
+                    "[IDLE]I have tempered your Glacial Blade to full strength.",
+                    "[IDLE]Bring your Golden Key to the Dark Dungeon gate northwest of here."
+                });
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Frost-Iron, Sacred Spring Water, and the Frozen Heart! Stand back.",
+                    "[IDLE]The Glacial Blade is forged! Press E beside me to claim it, and press V to switch weapons.",
+                    "[IDLE]With this blade and your Golden Key, the Dark Dungeon gate northwest will open."
+                });
+            }
 
-            Inventory inv = Inventory.MAPPER.get(player);
-            Experience xp = Experience.MAPPER.get(player);
+            Experience xp = player != null ? Experience.MAPPER.get(player) : null;
             if (inv != null) {
+                int removeOre = Math.min(REQUIRED_FROST_ORE, inv.getItemCount(Item.Type.FROST_IRON_ORE));
+                if (removeOre > 0) inv.removeItem(Item.Type.FROST_IRON_ORE, removeOre);
+                if (inv.getItemCount(Item.Type.SACRED_SPRING_WATER) > 0) {
+                    inv.removeItem(Item.Type.SACRED_SPRING_WATER, 1);
+                }
+                if (inv.getItemCount(Item.Type.FROZEN_HEART) > 0) {
+                    inv.removeItem(Item.Type.FROZEN_HEART, 1);
+                }
                 inv.addItem(Item.Type.COIN, 10);
             }
             boolean leveledUp = false;
@@ -1398,116 +1679,173 @@ public class QuestManager {
                 if (xp != null) {
                     viewModel.updateXpInfo(xp.getXp(), xp.getXpToNextLevel(), xp.getLevel(), leveledUp);
                 }
-                showFloating("[RAINBOW]+200 XP! The Glacial Blade is yours![]");
+                showFloating(alreadyOwnsSword
+                    ? "[GOLD]+200 XP, +10 Coins! Glacial Blade ready![]"
+                    : "[GOLD]+200 XP, +10 Coins! Press E beside Blacksmith for Glacial Blade![]");
             }
 
             setStage(20);
-            // Spawn the forged Glacial Blade (WEAPON_SWORD), not a rusty sword, without duplicating
             ensureUnclaimedGlacialBlade(npcEntity, player);
             return;
         }
 
         if (currentStage == 20) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Blacksmith: You carry the Glacial Blade now.",
-                "[IDLE]Blacksmith: The Dark Dungeon awaits.",
-                "[IDLE]Blacksmith: Trust in your strength, young warrior.",
-                "[IDLE]Blacksmith: And trust in that blade — it will not fail you."
-            });
-            ensureUnclaimedGlacialBlade(npcEntity, player);
+            if (!playerOwnsGlacialBlade(player)) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]The forged Glacial Blade is resting right beside me.",
+                    "[IDLE]Press E to pick it up before heading to the Dark Dungeon gate northwest."
+                });
+                ensureUnclaimedGlacialBlade(npcEntity, player);
+            } else if (!playerHasGoldKey(player)) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You carry the Glacial Blade, yet the dungeon seal still demands the Golden Key.",
+                    "[IDLE]Visit the Forest Spirit in Grove 1 if you misplaced your Golden Key."
+                });
+            } else {
+                npc.setDialogue(new String[]{
+                    "[IDLE]You hold the Glacial Blade and the Golden Key.",
+                    "[IDLE]Head to the Dark Dungeon gate northwest and bring home the cure!"
+                });
+            }
             return;
         }
 
         npc.setDialogue(new String[]{
-            "[IDLE]Blacksmith: Go. Your village needs you. Don't keep them waiting."
+            "[IDLE]Go save your village. The Dark Dungeon awaits."
         });
     }
 
     private void handleFisherman(Npc npc, Entity npcEntity, Entity player) {
         if (currentStage < 15) {
             npc.setDialogue(new String[]{
-                "[IDLE]Fisherman: Hmm? You don't look like you're from around here, kid.",
-                "[IDLE]Fisherman: Be careful out here — blizzards come without warning in these parts."
+                "[IDLE]Watch your step by the frozen lake, traveler.",
+                "[IDLE]Speak with the Blacksmith up north on Ice 3 if you seek stronger steel."
             });
             return;
         }
 
-        if (currentStage == 15) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Player: Hello, sir.",
-                "[IDLE]Player: I heard you possess the Sacred Spring Water.",
-                "[IDLE]Player: Is there anything I can trade to get it?",
-                "[IDLE]Fisherman: Sacred spring water? I have it.",
-                "[IDLE]Fisherman: But I'm in no mood to worry about that now.",
-                "[IDLE]Fisherman: A massive blizzard just swept by...",
-                "[IDLE]Fisherman: ...and blew away my Heirloom Fishing Rod.",
-                "[IDLE]Fisherman: Without it, I can't catch fish to feed my family through this winter...",
-                "[IDLE]Player: Don't worry, sir.",
-                "[IDLE]Player: I will definitely find your fishing rod for you!",
-                "[IDLE]Fisherman: Please hurry... My children are going hungry.",
-                "[IDLE]Fisherman: The rod should be somewhere nearby...",
-                "[IDLE]Fisherman: ...maybe caught on something in the wind..."
-            });
+        Inventory inv = player != null ? Inventory.MAPPER.get(player) : null;
 
-            if (!fishingRodSpawned && configurator != null && !configurator.hasItemOfType(Item.Type.HEIRLOOM_FISHING_ROD)) {
-                Transform npcT = Transform.MAPPER.get(npcEntity);
-                if (npcT != null) {
-                    configurator.spawnFishingRod(
-                        npcT.getPosition().x + 4.5f,
-                        npcT.getPosition().y - 3f
-                    );
-                    fishingRodSpawned = true;
-                }
+        if (currentStage == 15) {
+            if (inv != null && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Wait, is that my Heirloom Fishing Rod? You already found it!",
+                    "[IDLE]Speak with me again to hand it over for the Sacred Spring Water."
+                });
+                fishingRodSpawned = true;
+                setStage(17);
+                showFloating("[GOLD]Fishing Rod already found! Speak with the Fisherman![]");
+                return;
             }
+            npc.setDialogue(new String[]{
+                "[IDLE]Sacred Spring Water? I can trade it, but a blizzard stole my Heirloom Fishing Rod.",
+                "[IDLE]Without it, I cannot feed my family this winter.",
+                "[IDLE]The wind carried it onto the snow northeast of this frozen lake. Please find it!"
+            });
+            ensureUnclaimedFishingRod(npcEntity, player);
             setStage(16);
-            showFloating("[RAINBOW]Got new quest![]");
+            showFloating("[YELLOW]Find the Heirloom Fishing Rod northeast of the lake![]");
             return;
         }
 
         if (currentStage == 16) {
+            if (inv != null && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0) {
+                setStage(17);
+                npc.setDialogue(new String[]{
+                    "[IDLE]You found my Heirloom Fishing Rod! Speak with me again to trade for the Sacred Spring Water."
+                });
+                return;
+            }
             npc.setDialogue(new String[]{
-                "[IDLE]Fisherman: Have you found my rod yet? Please hurry...",
-                "[IDLE]Fisherman: My children haven't eaten since yesterday.",
-                "[IDLE]Fisherman: That rod is the only thing keeping us alive through this winter."
+                "[IDLE]Have you spotted my Heirloom Fishing Rod yet?",
+                "[IDLE]Search the open snow northeast of the frozen lake right here on Ice 2."
             });
+            ensureUnclaimedFishingRod(npcEntity, player);
             return;
         }
 
         if (currentStage == 17) {
-            npc.setDialogue(new String[]{
-                "[IDLE]Player: Here is your fishing rod, sir!",
-                "[IDLE]Fisherman: Oh, it really is! My precious rod...",
-                "[IDLE]Fisherman: Thank you so much, kind young man.",
-                "[IDLE]Fisherman: I am a man of my word.",
-                "[IDLE]Fisherman: Here — take the Sacred Spring Water as promised.",
-                "[IDLE]Fisherman: Wish you the best of luck on your journey.",
-                "[IDLE]Fisherman: May the winds be kind to you!"
-            });
-
-            Transform playerT = Transform.MAPPER.get(player);
-            if (playerT != null && configurator != null && !configurator.hasItemOfType(Item.Type.SACRED_SPRING_WATER)) {
-                configurator.spawnSacredSpringWater(
-                    playerT.getPosition().x + 0.5f,
-                    playerT.getPosition().y
-                );
+            boolean hasRod = inv != null && inv.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD) > 0;
+            if (!hasRod) {
+                npc.setDialogue(new String[]{
+                    "[IDLE]Looks like you do not have my rod on you yet.",
+                    "[IDLE]Check the snow northeast of the frozen lake and bring it back here."
+                });
+                ensureUnclaimedFishingRod(npcEntity, player);
+                return;
             }
 
-            Inventory inv = Inventory.MAPPER.get(player);
-            if (inv != null) {
-                inv.removeItem(Item.Type.HEIRLOOM_FISHING_ROD, 1);
-                if (viewModel != null) {
-                    viewModel.updateInventory(inv);
-                }
+            inv.removeItem(Item.Type.HEIRLOOM_FISHING_ROD, 1);
+            if (viewModel != null) {
+                viewModel.updateInventory(inv);
             }
-
             setStage(18);
-            showFloating("[RAINBOW]Got new quest![]");
+            ensureUnclaimedSacredWater(npcEntity, player);
+
+            npc.setDialogue(new String[]{
+                "[IDLE]My Heirloom Fishing Rod! You saved my family through this winter.",
+                "[IDLE]As promised, I set the Sacred Spring Water right beside me. Pick it up!",
+                "[IDLE]Then return to Ice 1 and defeat the Snow Sprite in the southwest for its Frozen Heart."
+            });
+            showFloating("[GOLD]Pick up the Sacred Spring Water beside the Fisherman![]");
+            return;
+        }
+
+        if (currentStage == 18 && !hasSacredSpringWater) {
+            npc.setDialogue(new String[]{
+                "[IDLE]Do not forget the Sacred Spring Water waiting beside me.",
+                "[IDLE]Pick it up first, then defeat the Snow Sprite on Ice 1 for the Frozen Heart."
+            });
+            ensureUnclaimedSacredWater(npcEntity, player);
+            return;
+        }
+
+        // Optional Magic Wand gift after helping the Fisherman and taking Sacred Spring Water
+        CombatState cs = player != null ? CombatState.MAPPER.get(player) : null;
+        boolean ownsWand = cs != null && cs.getUnlockedWeapons().contains(Weapon.MAGIC_WAND);
+        if (currentStage >= 18 && hasSacredSpringWater && !ownsWand) {
+            wandRewardOffered = true;
+            ensureUnclaimedMagicWand(npcEntity, player);
+            npc.setDialogue(new String[]{
+                "[IDLE]Thank you again for saving my family! I once netted a Magic Wand from the ice lake.",
+                "[IDLE]Press E beside me northwest to claim the Magic Wand if you want ranged spells.",
+                "[IDLE]Press V to switch weapons and Space to cast homing fireballs."
+            });
+            showFloating("[CYAN]Optional Magic Wand left beside the Fisherman (press E)![]");
             return;
         }
 
         npc.setDialogue(new String[]{
-            "[IDLE]Fisherman: You've done so much for this family... I can't thank you enough.",
-            "[IDLE]Fisherman: Godspeed, young hero. May your blade never dull."
+            "[IDLE]Thank you for saving my family. May the Glacial Blade and that Magic Wand serve you well!"
+        });
+    }
+
+    private void handleFighterWhite(Npc npc, Entity npcEntity, Entity player) {
+        if (currentStage < 13) {
+            npc.setDialogue(new String[]{
+                "[IDLE]I train rangers who brave the cold northern trails.",
+                "[IDLE]Earn the Village Chief's blessing to enter Ice Land, then come speak with me."
+            });
+            return;
+        }
+
+        CombatState cs = player != null ? CombatState.MAPPER.get(player) : null;
+        boolean ownsBow = cs != null && cs.getUnlockedWeapons().contains(Weapon.BOW);
+        if (!ownsBow) {
+            bowTrainingOffered = true;
+            ensureUnclaimedBow(npcEntity, player);
+            npc.setDialogue(new String[]{
+                "[IDLE]Welcome to Ice Land! The Snow Sprite and dungeon guards hit hard up close.",
+                "[IDLE]I set my spare Bow on the snow southeast of me. Press E beside it to claim it.",
+                "[IDLE]Press V to switch between weapons and Space to loose arrows."
+            });
+            showFloating("[CYAN]Optional Bow set beside Fighter White (press E)![]");
+            return;
+        }
+
+        npc.setDialogue(new String[]{
+            "[IDLE]Good form! Press V anytime to switch between melee and your Bow.",
+            "[IDLE]Head north across Ice 2 to the Blacksmith on Ice 3 when you are ready."
         });
     }
 

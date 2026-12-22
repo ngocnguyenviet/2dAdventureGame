@@ -1,0 +1,7 @@
+CombatAndDeathRegressionCheck: OK (16116 checks passed)
+MovementAndDashRegressionCheck: OK (549 checks passed)
+Exception in thread "main" java.lang.AssertionError: FAILED: Ice World quest flags preserved
+	at io.github.com.group31.SaveAndQuestRegressionCheck.check(SaveAndQuestRegressionCheck.java:2635)
+	at io.github.com.group31.SaveAndQuestRegressionCheck.testNativeNamPhongSaveRoundTripAndValidation(SaveAndQuestRegressionCheck.java:974)
+	at io.github.com.group31.SaveAndQuestRegressionCheck.main(SaveAndQuestRegressionCheck.java:87)
+BUILD FAILED in 8s

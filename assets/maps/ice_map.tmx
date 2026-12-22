@@ -160,17 +160,12 @@
   </object>
   <object id="7" name="FighterWhite" gid="2902" x="257.833" y="213.167" width="28.5" height="30.5">
    <properties>
-    <property name="dialogue" value="Hello! I am a fighter.|I am so tired...|Let's go train!"/>
+    <property name="dialogue" value="Welcome to Ice Land! Speak with me for bow training."/>
     <property name="faceset" value="ui/npc_faceset/FighterWhite_faceset.png"/>
     <property name="npcName" value="FighterWhite"/>
    </properties>
   </object>
-  <object id="33" gid="2907" x="192.763" y="286.179" width="16" height="16">
-   <properties>
-    <property name="dialogue" value=""/>
-    <property name="npcName" value="snow_sprite"/>
-   </properties>
-  </object>
+  <object id="33" name="snow_sprite" gid="2907" x="192.763" y="286.179" width="16" height="16"/>
  </objectgroup>
  <layer id="6" name="fore" width="30" height="20">
   <data encoding="csv">
