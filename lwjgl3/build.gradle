@@ -261,12 +261,21 @@ tasks.register('verifySaveAndQuest', JavaExec) {
   workingDir = temporaryDir
 }
 
+tasks.register('verifyCombatAndDeath', JavaExec) {
+  group = 'verification'
+  description = 'Runs dependency-free regression checks for M4 combat hits, projectiles, towers, boss immunity, and death.'
+  dependsOn tasks.named('regressionTestClasses')
+  classpath = sourceSets.regressionTest.runtimeClasspath
+  mainClass.set('io.github.com.group31.CombatAndDeathRegressionCheck')
+  workingDir = temporaryDir
+}
+
 tasks.named('test') {
-  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest')
+  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest'), tasks.named('verifyCombatAndDeath')
 }
 
 tasks.named('check') {
-  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest')
+  dependsOn tasks.named('verifyMovementAndDash'), tasks.named('verifySaveAndQuest'), tasks.named('verifyCombatAndDeath')
 }
 
 distributions {

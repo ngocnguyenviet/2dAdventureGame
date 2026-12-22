@@ -66,7 +66,9 @@ public class WeaponHandSystem extends IteratingSystem {
         if (anim2d == null) return;
 
         // Lấy animation frame tương ứng hướng + trạng thái đánh
-        boolean isAttacking = anim2d.getType() == AnimationType.ATTACK;
+        Attack attack = Attack.MAPPER.get(entity);
+        boolean isAttacking = anim2d.getType() == AnimationType.ATTACK
+            && (attack == null || !weapon.isMelee() || attack.isMeleeAttack());
         TextureRegion frame = getWeaponFrame(entity, weapon, dir, isAttacking, deltaTime);
         if (frame == null) return;
 

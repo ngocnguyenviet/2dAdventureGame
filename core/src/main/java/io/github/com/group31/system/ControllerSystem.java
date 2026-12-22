@@ -332,7 +332,7 @@ public class ControllerSystem extends IteratingSystem {
     private void startEntityAttack(Entity entity) {
         Attack attack = Attack.MAPPER.get(entity);
         if (attack != null && attack.canAttack()) {
-            attack.startAttack();
+            attack.startMeleeAttack();
         }
     }
 
@@ -344,29 +344,33 @@ public class ControllerSystem extends IteratingSystem {
         ProjectileType projType = weapon.projectileType;
         if (projType == null) return;
 
-        // Cooldown đơn giản: dùng Attack component của player
+        Transform playerT = Transform.MAPPER.get(shooter);
+        if (playerT == null) return;
+
+        // Ranged cooldown uses Attack timer in RANGED mode (never triggers melee AABB or melee SFX)
         Attack attack = Attack.MAPPER.get(shooter);
         if (attack != null && !attack.canAttack()) return;
-        if (attack != null) attack.startAttack();
+        if (attack != null) attack.startRangedAttack();
+
+        // Vị trí xuất phát = tâm nhân vật
+        float spawnX = playerT.getPosition().x + playerT.getSize().x * 0.5f;
+        float spawnY = playerT.getPosition().y + playerT.getSize().y * 0.5f;
 
         // Xác định hướng bắn
-        FacingDirection facing = Facing.MAPPER.get(shooter).getDirection();
+        Facing facingComp = Facing.MAPPER.get(shooter);
+        FacingDirection facing = (facingComp != null) ? facingComp.getDirection() : FacingDirection.DOWN;
         Vector2 dir = directionVector(facing);
 
         // Auto-aim cho Fireball
         if (projType.autoAim) {
-            Vector2 aimTarget = findNearestEnemy(shooter);
+            Vector2 aimTarget = findNearestEnemy(shooter, spawnX, spawnY);
             if (aimTarget != null) {
-                Transform playerT = Transform.MAPPER.get(shooter);
-                Vector2 origin = playerT.getPosition();
-                dir = aimTarget.sub(origin).nor();
+                aimTarget.sub(spawnX, spawnY);
+                if (aimTarget.len2() > 0.0001f) {
+                    dir = aimTarget.nor();
+                }
             }
         }
-
-        // Vị trí xuất phát = tâm nhân vật
-        Transform playerT = Transform.MAPPER.get(shooter);
-        float spawnX = playerT.getPosition().x + playerT.getSize().x * 0.5f;
-        float spawnY = playerT.getPosition().y + playerT.getSize().y * 0.5f;
 
         spawnProjectileEntity(shooter, projType, spawnX, spawnY, dir, weapon.damage);
     }
@@ -390,9 +394,19 @@ public class ControllerSystem extends IteratingSystem {
         entity.add(transform);
 
         // --- Graphic: lấy region từ atlas ---
-        TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
-        TextureAtlas.AtlasRegion region = atlas.findRegion(type.atlasKey);
-        if (region == null) region = atlas.findRegions(type.atlasKey).first();
+        TextureAtlas.AtlasRegion region = null;
+        if (assetService != null) {
+            TextureAtlas atlas = assetService.get(AtlasAsset.OBJECTS);
+            if (atlas != null) {
+                region = atlas.findRegion(type.atlasKey);
+                if (region == null) {
+                    com.badlogic.gdx.utils.Array<TextureAtlas.AtlasRegion> regions = atlas.findRegions(type.atlasKey);
+                    if (!regions.isEmpty()) {
+                        region = regions.first();
+                    }
+                }
+            }
+        }
         entity.add(new Graphic(region, Color.WHITE));
 
         // --- Attack (chứa damage) ---
@@ -431,24 +445,29 @@ public class ControllerSystem extends IteratingSystem {
     // Auto-aim: tìm kẻ địch gần nhất trong tầm AUTO_AIM_RANGE
     // =========================================================================
 
-    private Vector2 findNearestEnemy(Entity shooter) {
-        Transform shooterT = Transform.MAPPER.get(shooter);
-        if (shooterT == null) return null;
-
-        Vector2 origin = shooterT.getPosition();
+    private Vector2 findNearestEnemy(Entity shooter, float originX, float originY) {
         float minDist = AUTO_AIM_RANGE;
         Vector2 best  = null;
 
         for (Entity e : getEngine().getEntitiesFor(Family.all(Life.class, Transform.class).get())) {
             if (e == shooter) continue;
             if (Player.MAPPER.has(e)) continue; // không tự aim mình
+            if (Dead.MAPPER.has(e)) continue;
+
+            Life life = Life.MAPPER.get(e);
+            if (life == null || life.getLife() <= 0f) continue;
 
             Transform t = Transform.MAPPER.get(e);
-            float dist  = origin.dst(t.getPosition());
+            float targetX = t.getPosition().x + t.getSize().x * 0.5f;
+            float targetY = t.getPosition().y + t.getSize().y * 0.5f;
+            float dist = Vector2.dst(originX, originY, targetX, targetY);
             if (dist < minDist) {
                 minDist = dist;
-                best    = new Vector2(t.getPosition().x + t.getSize().x * 0.5f,
-                                      t.getPosition().y + t.getSize().y * 0.5f);
+                if (best == null) {
+                    best = new Vector2(targetX, targetY);
+                } else {
+                    best.set(targetX, targetY);
+                }
             }
         }
         return best;

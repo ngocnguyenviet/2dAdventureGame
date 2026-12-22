@@ -32,8 +32,8 @@ public class SlashFxSystem extends IteratingSystem {
     protected void processEntity(Entity entity, float deltaTime) {
         Attack attack = Attack.MAPPER.get(entity);
 
-        // Chỉ spawn FX đúng lúc đánh bắt đầu
-        if (!attack.hasAttackStarted()) return;
+        // Chỉ spawn FX đúng lúc đòn cận chiến bắt đầu
+        if (!attack.hasAttackStarted() || !attack.isMeleeAttack()) return;
 
         CombatState cs = CombatState.MAPPER.get(entity);
         Weapon weapon = cs.getCurrentWeapon();

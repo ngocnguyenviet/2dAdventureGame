@@ -13,21 +13,24 @@ import com.badlogic.gdx.physics.box2d.ContactListener;
 import com.badlogic.gdx.physics.box2d.Fixture;
 import com.badlogic.gdx.physics.box2d.Manifold;
 import com.badlogic.gdx.physics.box2d.World;
-import io.github.com.group31.component.Physic;
-import io.github.com.group31.component.Player;
-import io.github.com.group31.component.Item;
-import io.github.com.group31.component.Transform;
-import io.github.com.group31.component.Trigger;
-import io.github.com.group31.component.Projectile;
+import com.badlogic.gdx.utils.Array;
 import io.github.com.group31.component.Attack;
 import io.github.com.group31.component.Damaged;
+import io.github.com.group31.component.Dead;
+import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Life;
+import io.github.com.group31.component.Physic;
+import io.github.com.group31.component.Player;
+import io.github.com.group31.component.Projectile;
+import io.github.com.group31.component.Transform;
+import io.github.com.group31.component.Trigger;
 
 
 public class PhysicSystem extends IteratingSystem implements EntityListener, ContactListener {
 
     private final World world;
     private final float interval;
+    private final Array<Body> pendingDestroyBodies = new Array<>();
     private float accumulator;
 
     public PhysicSystem(World world, float interval) {
@@ -48,6 +51,7 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
     public void removedFromEngine(Engine engine) {
         super.removedFromEngine(engine);
         engine.removeEntityListener(this);
+        destroyPendingBodies();
     }
 
     /**
@@ -55,6 +59,7 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
      */
     @Override
     public void update(float deltaTime) {
+        destroyPendingBodies();
         this.accumulator += deltaTime;
         PhysicMoveSystem moveSystem = getEngine() != null ? getEngine().getSystem(PhysicMoveSystem.class) : null;
 
@@ -65,6 +70,7 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
             }
             super.update(interval);
             this.world.step(interval, 6, 2);
+            destroyPendingBodies();
         }
         world.clearForces();
 
@@ -109,19 +115,63 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
         Physic physic = Physic.MAPPER.get(entity);
         if (physic != null) {
             Body body = physic.getBody();
-            body.getWorld().destroyBody(body);
+            if (body != null) {
+                body.setUserData(null);
+                if (world.isLocked()) {
+                    if (!pendingDestroyBodies.contains(body, true)) {
+                        pendingDestroyBodies.add(body);
+                    }
+                } else {
+                    destroyBodySafely(body);
+                }
+            }
         }
     }
 
+    private void destroyPendingBodies() {
+        if (pendingDestroyBodies.isEmpty() || world.isLocked()) {
+            return;
+        }
+        for (int i = 0; i < pendingDestroyBodies.size; i++) {
+            destroyBodySafely(pendingDestroyBodies.get(i));
+        }
+        pendingDestroyBodies.clear();
+    }
+
+    private void destroyBodySafely(Body body) {
+        if (body == null || body.getWorld() != world) {
+            return;
+        }
+        body.setUserData(null);
+        world.destroyBody(body);
+    }
+
     /**
-     * Handles collision detection between entities and triggers.
+     * Handles collision detection between entities, projectiles, terrain, and triggers.
      */
     @Override
     public void beginContact(Contact contact) {
         Fixture fixtureA = contact.getFixtureA();
-        Object userDataA = fixtureA.getBody().getUserData();
         Fixture fixtureB = contact.getFixtureB();
-        Object userDataB = fixtureB.getBody().getUserData();
+        if (fixtureA == null || fixtureB == null) {
+            return;
+        }
+
+        Body bodyA = fixtureA.getBody();
+        Body bodyB = fixtureB.getBody();
+        if (bodyA == null || bodyB == null) {
+            return;
+        }
+
+        Object userDataA = bodyA.getUserData();
+        Object userDataB = bodyB.getUserData();
+
+        if (userDataA instanceof Entity entityA) {
+            projectileContact(entityA, userDataB, fixtureB);
+        }
+        if (userDataB instanceof Entity entityB) {
+            projectileContact(entityB, userDataA, fixtureA);
+        }
 
         if (!(userDataA instanceof Entity entityA) || !(userDataB instanceof Entity entityB)) {
             return;
@@ -129,8 +179,6 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
 
         playerTriggerContact(entityA, fixtureA, entityB, fixtureB);
         playerItemContact(entityA, fixtureA, entityB, fixtureB);
-        projectileContact(entityA, entityB);
-        projectileContact(entityB, entityA);
     }
 
     private static void playerTriggerContact(Entity entityA, Fixture fixtureA, Entity entityB, Fixture fixtureB) {
@@ -151,9 +199,19 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
     @Override
     public void endContact(Contact contact) {
         Fixture fixtureA = contact.getFixtureA();
-        Object userDataA = fixtureA.getBody().getUserData();
         Fixture fixtureB = contact.getFixtureB();
-        Object userDataB = fixtureB.getBody().getUserData();
+        if (fixtureA == null || fixtureB == null) {
+            return;
+        }
+
+        Body bodyA = fixtureA.getBody();
+        Body bodyB = fixtureB.getBody();
+        if (bodyA == null || bodyB == null) {
+            return;
+        }
+
+        Object userDataA = bodyA.getUserData();
+        Object userDataB = bodyB.getUserData();
 
         if (!(userDataA instanceof Entity entityA) || !(userDataB instanceof Entity entityB)) {
             return;
@@ -178,32 +236,43 @@ public class PhysicSystem extends IteratingSystem implements EntityListener, Con
     }
 
     /**
-     * Khi đạn (Projectile) va chạm với một thực thể khác:
-     * - Nếu va chạm với thực thể có Life (và không phải owner bắn ra) → gây Damaged.
-     * - Đánh dấu đạn hitTarget để ProjectileSystem hủy nó.
-     * Tường/địa hình (body.getUserData() không phải Entity) cũng khiến đạn bị hủy.
+     * Resolves projectile contact once against either a valid living target hurtbox
+     * or solid terrain/obstacles (including non-entity map solids).
+     * Never mutates the Box2D world inside the locked contact callback.
      */
-    private static void projectileContact(Entity candidate, Entity other) {
+    private static void projectileContact(Entity candidate, Object otherUserData, Fixture otherFixture) {
         Projectile proj = Projectile.MAPPER.get(candidate);
-        if (proj == null || proj.isHitTarget()) return;
+        if (proj == null || proj.isHitTarget() || proj.isExpired()) {
+            return;
+        }
 
-        // Bỏ qua nếu va chạm với chính owner
-        if (other != null && other.equals(proj.getOwner())) return;
+        // Ignore nonblocking sensors (attack sensors, triggers, pickups, hidden barriers, other projectiles)
+        if (otherFixture == null || otherFixture.isSensor()) {
+            return;
+        }
 
-        // Nếu entity kia có Life → gây sát thương
-        if (other != null && Life.MAPPER.has(other)) {
-            Attack attack = Attack.MAPPER.get(candidate);
-            float damage = attack != null ? attack.getDamage() : 1f;
+        if (otherUserData instanceof Entity otherEntity) {
+            if (otherEntity.equals(proj.getOwner())) {
+                return;
+            }
+            if (Dead.MAPPER.has(otherEntity)) {
+                return;
+            }
 
-            Damaged damaged = Damaged.MAPPER.get(other);
-            if (damaged == null) {
-                other.add(new Damaged(damage, proj.getOwner()));
-            } else {
-                damaged.addDamage(damage);
+            Life life = Life.MAPPER.get(otherEntity);
+            if (life != null && life.getLife() > 0f) {
+                Attack attack = Attack.MAPPER.get(candidate);
+                float damage = attack != null ? attack.getDamage() : 1f;
+
+                Damaged damaged = Damaged.MAPPER.get(otherEntity);
+                if (damaged == null) {
+                    otherEntity.add(new Damaged(damage, proj.getOwner()));
+                } else {
+                    damaged.addDamage(damage);
+                }
             }
         }
 
-        // Dù trúng hay trượt đều hủy đạn khi chạm vật thể solid
         proj.setHitTarget(true);
     }
 
