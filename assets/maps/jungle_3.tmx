@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="27" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="5">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="27" height="15" tilewidth="16" tileheight="16" infinite="0" nextlayerid="7" nextobjectid="20">
  <tileset firstgid="1" source="TilesetFloor.tsx"/>
  <tileset firstgid="573" source="TilesetVillageAbandoned.tsx"/>
  <tileset firstgid="813" source="object1.tsx"/>
  <tileset firstgid="820" source="objects.tsx"/>
+ <tileset firstgid="864" source="Dungeon_Tileset.tsx"/>
  <layer id="1" name="background" width="27" height="15">
   <data encoding="base64" compression="zlib">
    eJy1VDsWgCAMiyP3H9VDKIdAL+SsPh/vdegHsB2yQGlIUkgTkAwUAMeDE/z+9qzvAlbhzCiKwpWduTQ+yQtvvl6eq7Ney3YJyE9CVH4cqF7OrxYPrZoZn38eeVk19f1R3qjc6rxQ3tbcXh0VLd5RDdyc9s665l127stpt/7R0b4R9/2DG5U+R5c=
@@ -25,6 +26,7 @@
   <object id="2" x="167.5" y="37">
    <point/>
   </object>
+  <object id="19" name="checkpoint_trigger" x="144.727" y="32.5455" width="46" height="17.0909"/>
  </objectgroup>
  <objectgroup id="4" name="objects">
   <object id="4" name="Player" gid="821" x="151.5" y="53.5" width="32" height="32">
@@ -33,6 +35,36 @@
     <property name="controller" type="bool" value="true"/>
    </properties>
   </object>
+  <object id="5" gid="847" x="191.941" y="47.7497" width="16" height="16">
+   <properties>
+    <property name="dialogue" value="Trial of Truth: Three chests rest in this grove, yet two spring traps.|Two false chests share one side of the clearing. Seek the lone chest with no companion on its side."/>
+   </properties>
+  </object>
+  <object id="12" name="chest3" gid="948" x="367" y="209.333" width="16" height="16">
+   <properties>
+    <property name="lootType" value="TRAP"/>
+    <property name="openTileId" type="int" value="104"/>
+    <property name="type" value="chest"/>
+   </properties>
+  </object>
+  <object id="13" name="chest1" gid="948" x="81" y="209" width="16" height="16">
+   <properties>
+    <property name="lootType" value="SILVER_KEY"/>
+    <property name="openTileId" type="int" value="104"/>
+    <property name="type" value="chest"/>
+   </properties>
+  </object>
+  <object id="14" name="chest2" gid="948" x="368.333" y="97" width="16" height="16">
+   <properties>
+    <property name="lootType" value="TRAP"/>
+    <property name="openTileId" type="int" value="104"/>
+    <property name="type" value="chest"/>
+   </properties>
+  </object>
+  <object id="15" gid="840" x="319.667" y="72.3333" width="16" height="16"/>
+  <object id="16" gid="840" x="385" y="97" width="16" height="16"/>
+  <object id="17" gid="840" x="259.333" y="77.6667" width="16" height="16"/>
+  <object id="18" gid="840" x="312" y="118" width="16" height="16"/>
  </objectgroup>
  <layer id="6" name="fore1" width="27" height="15">
   <data encoding="base64" compression="zlib">

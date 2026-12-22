@@ -8,8 +8,10 @@ import io.github.com.group31.component.Damaged;
 import io.github.com.group31.component.Dead;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Player;
+import io.github.com.group31.component.ScarecrowComponent;
 import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
+import io.github.com.group31.puzzle.ScarecrowPuzzleManager;
 import io.github.com.group31.ui.model.GameViewModel;
 
 public class DamagedSystem extends IteratingSystem {
@@ -52,6 +54,15 @@ public class DamagedSystem extends IteratingSystem {
         }
 
         Life life = Life.MAPPER.get(entity);
+        ScarecrowComponent scarecrow = ScarecrowComponent.MAPPER.get(entity);
+        if (scarecrow != null && (life == null || life.getLife() > 0f)) {
+            Entity source = damaged.getSourceEntity();
+            if (source == null || Player.MAPPER.has(source)) {
+                ScarecrowPuzzleManager.INSTANCE.onScarecrowHit(scarecrow.getIndex(), getEngine());
+            }
+            return;
+        }
+
         if (life == null || life.getLife() <= 0f) {
             return;
         }
@@ -71,6 +82,9 @@ public class DamagedSystem extends IteratingSystem {
         }
 
         life.addLife(-damaged.getDamage());
+        if (Player.MAPPER.has(entity) && viewModel != null) {
+            viewModel.updateLifeInfo(life.getMaxLife(), Math.max(0f, life.getLife()));
+        }
 
         Transform transform = Transform.MAPPER.get(entity);
         // Only show floating damage text when source is the player

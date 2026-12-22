@@ -23,12 +23,16 @@ public class GameViewModel extends ViewModel {
     public static final String XP_CHANGED = "xpChanged";
     public static final String LEVEL_CHANGED = "levelChanged";
     public static final String INVENTORY_CHANGED = "inventoryChanged";
-    public static final String DIALOGUE_CHANGED    = "dialogueChanged";
-    public static final String WEAPON_CHANGED      = "weaponChanged";
-    public static final String QUEST_CHANGED       = "questChanged";
-    public static final String MENU_TOGGLED        = "menuToggled";
+    public static final String DIALOGUE_CHANGED = "dialogueChanged";
+    public static final String WEAPON_CHANGED = "weaponChanged";
+    public static final String QUEST_CHANGED = "questChanged";
+    public static final String MENU_TOGGLED = "menuToggled";
     public static final String UNLOCKED_WEAPONS_CHANGED = "unlockedWeaponsChanged";
-
+    public static final String SCARECROW_HITS_CHANGED = "scarecrowHitsChanged";
+    public static final String USE_INVENTORY_ITEM = "useInventoryItem";
+    public static final String SELECTED_ITEM_CHANGED = "selectedItemChanged";
+    public static final String SKIP_DIALOGUE_TYPING = "skipDialogueTyping";
+    public static final String TAB_CHANGED = "tabChanged";
 
     private final AudioService audioService;
     private int lifePoints;
@@ -45,18 +49,31 @@ public class GameViewModel extends ViewModel {
     // Inventory tracking
     private int potions;
     private int coins;
+    private int silverCoins;
     private int keys;
     private int goldKeys;
     private int silverKeys;
     private int soothingHerbs;
     private int jungleMapKeys;
+    private int silverCups;
+    private int heartContainers;
+    private int laurelLeaves;
+    private int magicShards;
+    private int frostOres;
+    private int fishingRods;
+    private int sacredWaters;
+    private int frozenHearts;
+
+    private Item.Type selectedItemType = null;
+    private Item.Type itemToUse = null;
 
     private String[] activeDialogue = null;
-    private String   currentWeaponName = Weapon.FIST.displayName;
+    private boolean dialogueTyping = false;
+    private String currentWeaponName = Weapon.FIST.displayName;
     private String[] activeQuest = new String[]{"", ""};
     private boolean menuOpen = false;
+    private int currentTab = 0; // 0 = INVENTORY, 1 = QUEST, 2 = MAP
     private List<String> unlockedWeapons = new ArrayList<>(List.of(Weapon.FIST.name()));
-
 
     public GameViewModel(GdxGame game) {
         super(game);
@@ -79,11 +96,22 @@ public class GameViewModel extends ViewModel {
         this.level = 1;
         this.potions = 0;
         this.coins = 0;
+        this.silverCoins = 0;
         this.keys = 0;
         this.goldKeys = 0;
         this.silverKeys = 0;
         this.soothingHerbs = 0;
         this.jungleMapKeys = 0;
+        this.silverCups = 0;
+        this.heartContainers = 0;
+        this.laurelLeaves = 0;
+        this.magicShards = 0;
+        this.frostOres = 0;
+        this.fishingRods = 0;
+        this.sacredWaters = 0;
+        this.frozenHearts = 0;
+        this.selectedItemType = null;
+        this.itemToUse = null;
         this.activeDialogue = null;
         this.dialogueTyping = false;
         this.currentWeaponName = Weapon.FIST.displayName;
@@ -156,46 +184,163 @@ public class GameViewModel extends ViewModel {
         this.propertyChangeSupport.firePropertyChange(PLAYER_DAMAGE, null, this.playerDamage);
     }
 
-    /**
-     * Hiển thị chữ nổi bay tại vị trí game world (dùng cho +HP, tên item, v.v.)
-     * @param text  Nội dung chữ nổi (hỗ trợ markup của TypingLabel).
-     * @param x     Toạ độ X trong game world.
-     * @param y     Toạ độ Y trong game world.
-     */
     public void showFloatingText(String text, float x, float y) {
         Vector2 position = new Vector2(x, y);
         this.floatingText = Map.entry(position, text);
         this.propertyChangeSupport.firePropertyChange(FLOATING_TEXT, null, this.floatingText);
     }
 
+    /** Clears any active top-center notification banner across map or screen transitions. */
+    public void clearFloatingText() {
+        Map.Entry<Vector2, String> prev = this.floatingText;
+        this.floatingText = null;
+        if (prev != null) {
+            this.propertyChangeSupport.firePropertyChange(FLOATING_TEXT, prev, null);
+        }
+    }
+
+    public Map.Entry<Vector2, String> getFloatingText() {
+        return floatingText;
+    }
+
     // ── Inventory ────────────────────────────────────────────────────────────
 
     public int getPotions() { return potions; }
     public int getCoins()   { return coins; }
+    public int getSilverCoins() { return silverCoins; }
     public int getKeys()    { return keys; }
     public int getGoldKeys() { return goldKeys; }
     public int getSilverKeys() { return silverKeys; }
     public int getSoothingHerbs() { return soothingHerbs; }
     public int getJungleMapKeys() { return jungleMapKeys; }
+    public int getSilverCups() { return silverCups; }
+    public int getHeartContainers() { return heartContainers; }
+    public int getLaurelLeaves() { return laurelLeaves; }
+    public int getMagicShards() { return magicShards; }
+    public int getFrostOres() { return frostOres; }
+    public int getFishingRods() { return fishingRods; }
+    public int getSacredWaters() { return sacredWaters; }
+    public int getFrozenHearts() { return frozenHearts; }
 
-    /**
-     * Cập nhật số lượng item trong túi đồ và thông báo cho View.
-     */
+    public Item.Type getSelectedItemType() {
+        return selectedItemType;
+    }
+
+    public void setSelectedItemType(Item.Type type) {
+        if (this.selectedItemType != type) {
+            this.selectedItemType = type;
+            this.propertyChangeSupport.firePropertyChange(SELECTED_ITEM_CHANGED, null, type);
+        }
+    }
+
+    public void useInventoryItem() {
+        if (this.selectedItemType != null) {
+            this.itemToUse = this.selectedItemType;
+        }
+    }
+
+    public Item.Type consumeItemToUse() {
+        Item.Type type = this.itemToUse;
+        this.itemToUse = null;
+        return type;
+    }
+
     public void updateInventory(int potions, int coins, int keys) {
-        updateInventory(potions, coins, keys, this.goldKeys, this.silverKeys, this.soothingHerbs, this.jungleMapKeys);
+        updateInventory(potions, coins, keys, this.goldKeys, this.silverKeys, this.soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, this.soothingHerbs, this.jungleMapKeys);
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, this.soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
     }
 
     public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs) {
-        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, this.jungleMapKeys);
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, this.jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            this.silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, this.heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups, int heartContainers) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, this.laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, this.magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, magicShards,
+            this.frostOres, this.fishingRods, this.sacredWaters, this.frozenHearts);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards,
+                                int frostOres, int fishingRods, int sacredWaters, int frozenHearts) {
+        updateInventory(potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys,
+            silverCups, heartContainers, laurelLeaves, magicShards, frostOres, fishingRods,
+            sacredWaters, frozenHearts, this.silverCoins);
+    }
+
+    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys,
+                                int soothingHerbs, int jungleMapKeys, int silverCups,
+                                int heartContainers, int laurelLeaves, int magicShards,
+                                int frostOres, int fishingRods, int sacredWaters, int frozenHearts,
+                                int silverCoins) {
+        this.potions = potions;
+        this.coins = coins;
+        this.keys = keys;
+        this.goldKeys = goldKeys;
+        this.silverKeys = silverKeys;
+        this.soothingHerbs = soothingHerbs;
+        this.jungleMapKeys = jungleMapKeys;
+        this.silverCups = silverCups;
+        this.heartContainers = heartContainers;
+        this.laurelLeaves = laurelLeaves;
+        this.magicShards = magicShards;
+        this.frostOres = frostOres;
+        this.fishingRods = fishingRods;
+        this.sacredWaters = sacredWaters;
+        this.frozenHearts = frozenHearts;
+        this.silverCoins = silverCoins;
+        this.propertyChangeSupport.firePropertyChange(INVENTORY_CHANGED, null, new int[]{
+            this.potions, this.coins, this.keys, this.goldKeys, this.silverKeys,
+            this.soothingHerbs, this.jungleMapKeys, this.silverCups, this.heartContainers,
+            this.laurelLeaves, this.magicShards, this.frostOres, this.fishingRods,
+            this.sacredWaters, this.frozenHearts, this.silverCoins
+        });
     }
 
     public void updateInventory(Inventory inventory) {
         if (inventory == null) {
-            updateInventory(0, 0, 0, 0, 0, 0, 0);
+            updateInventory(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0);
             return;
         }
         updateInventory(
@@ -205,25 +350,28 @@ public class GameViewModel extends ViewModel {
             inventory.getItemCount(Item.Type.GOLD_KEY),
             inventory.getItemCount(Item.Type.SILVER_KEY),
             inventory.getItemCount(Item.Type.SOOTHING_HERB),
-            inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY)
+            inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY),
+            inventory.getItemCount(Item.Type.SILVER_CUP),
+            inventory.getItemCount(Item.Type.HEART_CONTAINER),
+            inventory.getItemCount(Item.Type.LAUREL_LEAF),
+            inventory.getItemCount(Item.Type.MAGIC_SHARD),
+            inventory.getItemCount(Item.Type.FROST_IRON_ORE),
+            inventory.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD),
+            inventory.getItemCount(Item.Type.SACRED_SPRING_WATER),
+            inventory.getItemCount(Item.Type.FROZEN_HEART),
+            inventory.getItemCount(Item.Type.SILVER_COIN)
         );
     }
 
-    public void updateInventory(int potions, int coins, int keys, int goldKeys, int silverKeys, int soothingHerbs, int jungleMapKeys) {
-        this.potions = potions;
-        this.coins   = coins;
-        this.keys    = keys;
-        this.goldKeys = goldKeys;
-        this.silverKeys = silverKeys;
-        this.soothingHerbs = soothingHerbs;
-        this.jungleMapKeys = jungleMapKeys;
-        // Gửi các số dưới dạng mảng int[] để View tự parse
-        this.propertyChangeSupport.firePropertyChange(INVENTORY_CHANGED, null, new int[]{potions, coins, keys, goldKeys, silverKeys, soothingHerbs, jungleMapKeys});
+    public void scarecrowHitsChanged(int index, int hits) {
+        this.propertyChangeSupport.firePropertyChange(SCARECROW_HITS_CHANGED, null, new int[]{index, hits});
     }
 
     /** Called by LifeSystem when player life reaches 0. */
     public void onPlayerDead() {
-        Gdx.app.debug("GameViewModel", "onPlayerDead() called → firing PLAYER_DEAD event");
+        if (Gdx.app != null) {
+            Gdx.app.debug("GameViewModel", "onPlayerDead() called -> firing PLAYER_DEAD event");
+        }
         this.propertyChangeSupport.firePropertyChange(PLAYER_DEAD, false, true);
     }
 
@@ -258,8 +406,6 @@ public class GameViewModel extends ViewModel {
         game.getViewport().project(tmpVec2);
         return tmpVec2;
     }
-    public static final String SKIP_DIALOGUE_TYPING = "skipDialogueTyping";
-    private boolean dialogueTyping = false;
 
     public boolean isDialogueTyping() {
         return dialogueTyping;
@@ -277,12 +423,11 @@ public class GameViewModel extends ViewModel {
     public void showDialogue(String npcName, String line, String facesetPath) {
         setDialogueTyping(true);
         String[] prev = this.activeDialogue;
-        // activeDialogue[0] = npcName, [1] = line, [2] = facesetPath (có thể rỗng)
         this.activeDialogue = new String[]{npcName, line, facesetPath != null ? facesetPath : ""};
         this.propertyChangeSupport.firePropertyChange(DIALOGUE_CHANGED, prev, this.activeDialogue);
     }
 
-    /** Overload backward-compat — không có faceset. */
+    /** Overload backward-compat without faceset. */
     public void showDialogue(String npcName, String line) {
         showDialogue(npcName, line, null);
     }
@@ -353,9 +498,6 @@ public class GameViewModel extends ViewModel {
     public boolean isMenuOpen() {
         return menuOpen;
     }
-
-    public static final String TAB_CHANGED = "tabChanged";
-    private int currentTab = 0; // 0 = INVENTORY, 1 = QUEST, 2 = MAP
 
     public int getCurrentTab() {
         return currentTab;

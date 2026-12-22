@@ -49,7 +49,7 @@ Implements local serialization using structured JSON. Player stats (HP, Level, X
 graph TD
     Launcher[Desktop Launcher] --> GdxGame[GdxGame Engine]
     GdxGame --> Screens[Screens: Loading, Menu, Game, GameOver]
-    
+
     subgraph Game Screen & ECS Loop
         GameScreen[GameScreen] --> AshleyEngine[Ashley ECS Engine]
         AshleyEngine --> Systems[Systems: Controller, PhysicMove, Physic, AI, Attack, Render]
@@ -63,7 +63,7 @@ graph TD
         ContactListener --> TriggerSystem[TriggerSystem]
         ContactListener --> CombatSystem[AttackSystem / DamagedSystem]
     end
-    
+
     subgraph Reactive HUD & Menu
         GameViewModel[GameViewModel] -- PropertyChangeSupport --> GameView[GameView UI]
         LifeSystem[LifeSystem] --> GameViewModel
@@ -72,17 +72,28 @@ graph TD
 
 ---
 
+## The village fever
+
+Talk to the Chief in the desert village. Follow the Hunter, the Monk and the Elder to investigate the fever before taking the southern trail. Read the stone tables in the three forest clearings to assemble the dungeon key. In Ice Land, look for the trainer, fisherman and blacksmith. Bring the key and the Glacial Blade to the dungeon, recover the cure and return to the Monk.
+
+Use E to collect a weapon and V to equip it. Space swings a blade, fires an arrow along your facing direction or casts a fireball toward a nearby enemy. [Weapon motion preview](docs/ai-workflow/namphong/w1/motion.gif)
+
 ## 🎮 Controls
+
+Press Tab to see the current area and your region in the journey. The red diamond marks your position. Hover over a turquoise NPC or a gold exit to see the name or destination. Some exits require quest progress.
 
 | Action | Key |
 |---|---|
 | **Move Up / Down / Left / Right** | `W` / `S` / `A` / `D` (or Arrow Keys) |
 | **Attack / Select Option** | `SPACE` |
 | **Roll / Dash** | `LEFT SHIFT` |
-| **Interact (Chest, Portal, NPC)** | `E` |
+| **Interact with a chest, weapon or NPC** | `E` |
+| **Enter a portal** | Walk into the marked area |
 | **Use Health Potion** | `H` |
 | **Switch Weapon** | `V` |
-| **Toggle Menu / Open Inventory** | `TAB` / `I` |
+| **Open or close the area map** | `Tab` |
+| **Open inventory** | `I` |
+| **Open Quest Log** | `Q` |
 | **Pause / Return to Menu** | `ESCAPE` |
 
 ---
@@ -98,6 +109,7 @@ graph TD
 | `assets_raw/` | Source | Unpackaged working art/UI sources (`objects/`, `ui/`, `Outdoor decoration/`) |
 | `assets_raw/vendor/` | Source | Intact third-party source asset packs (`2D Pixel Dungeon Asset Pack v2.0/`, `Ninja Adventure - Asset Pack/`) |
 | `assets_raw/ui/sceneComposer.scmp` | Source | Historical Skin Composer project. Relink absolute Windows paths before editing. |
+| `assets_raw/previews/chests/` | Source | Original chest previews from NamPhong, excluded from the game package. |
 | `tools/art/` | Python | Art helpers. The original `giant_blue_samurai` input for `copy_samurai.py` is missing. |
 | `tools/legacy/` | Python | One-off map and art scripts with crop samples. Pass a source PNG to `copy_jungle_map_key.py`. |
 

@@ -1,5 +1,31 @@
 # Mystic Tutorial baseline · 2026-12-22
 
+## Idle and map follow-up · 78fd373
+
+Monk has a static body but the indexed atlas idle alternates the correct 32×32 pose with a different 16×16 drawing. Old Man, villager and woman use the same four down frames for idle and walk. Compared the decoded pixels with the Tiled images and confirmed that each Tiled pose is frame zero. The Forest Spirit has an intentional single-pixel hover. GameView renders the placeholder Map (Locked) and Tab toggles the last selected page.
+
+## NamPhong weapon and dungeon audit at a968523
+
+The initial room had two enemies at the same position. The existing dungeon contained all four towers and the guardian with a Laurel Leaf drop but no treasure or conclusion. E1 now records the conclusion within native stage 20.
+
+Before W1 the hand renderer asked for frame sets missing from the atlas and returned the static sprite before advancing the swing. Every item used a square quad, the bow had no held region and the vertical blade and wand point down in their source sprites. The old slash emitter requested missing slash_fx/slash01 and checked a consumed attack edge. The projectile origin at the center of the sprite could overlap a bush above the smaller foot fixture. Reproduced at Ice 1 body position (11.63, 5.11). The visible projectile also used the sensor center as the bottom left of the artwork. W1 gates these fixes on both directional wall tests and rendered attacks.
+
+## Ice route audit at b62caf0 · 2026-12-23
+
+Confirmed by source and TMX inspection after desktop arrival at stage 13. GameScreen.isPortalAllowed defaults to true for ICEMAP3 to DUNGEONMAP2 despite requiresItem=GOLD_KEY. QuestManager advances to 18 on rod return, creates the heart on ice map entry without checking water or Snow Sprite defeat, and can advance to 19 without the water. DeadSystem separately handles defeat of local tile 19. The sprite is also tagged as a dialogue NPC on object 33. Confirm its live behavior before adjusting the encounter. The Blacksmith clears the ore count on acceptance and the pickup counter only increments at 14. Test the five physical ore positions, early pickup and reload for potential dead ends. TiledAshleyConfigurator uses the pass icon for three dynamic ice pickups. No placed bow or wand objects or chest rewards were found across TMX maps, and no campaign unlock path was found in QuestManager.
+
+## NamPhong delta audit · 2026-12-23
+
+The owner selected GitHub NamPhong f9116a8 as the working base. The stale local tracking ref 303b089 was 21 commits behind it. GitHub main 5c0f5f7 already contains the published d3d6087 via PR #17. The merge base with NamPhong is d31e5c6. The unapproved D1 village iteration was checkpointed separately at b8900cb. All observations below precede integration.
+
+- In an isolated tracked export of f9116a8, JDK 21, Gradle 8.14.1, LibGDX 1.13.5, Ashley 1.7.4 and desktop LWJGL3. `bash gradlew --no-daemon tasks --all` passed in 4s and `bash gradlew --no-daemon build test :lwjgl3:dist` in 8s. Gradle 9 deprecation warnings. Test tasks printed NO-SOURCE. The wrapper lacks execute permission. The JVM criteria pin is 21 on this branch.
+- Linux LWJGL3, temporary working directory, null audio and synthetic inputs. The packaged JAR opened the [village](namphong/baseline-village.png) at (34,35.458313). Roll animation ran without changing position at frames 60, 70 and 80. The [inventory](namphong/baseline-inventory.png) was obscured by hearts and the XP bar. Menu, attack and screen changes exercised. The probe requested each of the twelve map IDs via synthetic saves and observed one player per screen. This does not establish route completion or hardware audio quality.
+- The original audit below describes shared engine issues. Key differences here are Q and I shortcuts, portraits and item HUD, checkpoint triggers and per-entity respawn times, bomb, door, chest and scarecrow systems, forest relics, Magic Shard access, ore, fisherman, spring water and Frozen Heart. The branch retains its own atlas and TMX object IDs. Quest stages 6–11 have incompatible meanings with the old village and must be preserved for native saves. The final stage is 20. The village already starts in sand. It has a checkpoint and timed herbs and slimes.
+- Confirmed in code. SaveService directly reads and writes LibGDX JSON. SaveData has timers and ice state but lacks the partial slime counter. GameScreen tests the target region even on backward portals. QuestManager checks the number of weapons at stage 5 and spawns a rusty sword for the stage 19 forge reward. Test for blocked returns, duplicate rewards and incorrect equipment. Actual end-to-end completion is unverified.
+- Git detected ten Java conflicts and one JVM criteria conflict against main. C1 source relocations apply cleanly. Keep the M1 portable build configuration and preserve all NamPhong-specific assets. Cross-check automatically combined SaveData, GameViewModel and Lwjgl3Launcher before sign-off.
+
+## Original main audit
+
 Source `improve-libgdx-game` at `987720131db72d447bb044c1ff87336626df79f4`. Initially clean. Other worktrees left untouched. Orca 1.4.319 local Run `run_5ca8049ebf10`. Codex CLI 0.179.0 authenticated via ChatGPT, Antigravity CLI 1.6.2 returned account usage and models. Orca lists GPT-6.3 Astra as the Codex default. Active session effort unconfirmed. Helium and Neon high/xhigh are available through agy.
 
 ## Reproduction and evidence

@@ -43,7 +43,8 @@ public class KeyboardController extends InputAdapter {
         KEY_TO_COMMAND[Input.Keys.SHIFT_LEFT] = Command.DASH;
         KEY_TO_COMMAND[Input.Keys.V] = Command.SWITCH_WEAPON;
         KEY_TO_COMMAND[Input.Keys.TAB] = Command.TOGGLE_MENU;
-        KEY_TO_COMMAND[Input.Keys.I] = Command.TOGGLE_MENU;
+        KEY_TO_COMMAND[Input.Keys.I] = Command.OPEN_INVENTORY;
+        KEY_TO_COMMAND[Input.Keys.Q] = Command.OPEN_QUEST;
     }
 
     private final byte[] keyState;
@@ -157,5 +158,9 @@ public class KeyboardController extends InputAdapter {
             this.commandPressCount[ordinal] = newCount;
         }
         return true;
+    }
+
+    public boolean isCommandPressed(Command command) {
+        return command != null && this.commandPressCount[command.ordinal()] > 0;
     }
 }

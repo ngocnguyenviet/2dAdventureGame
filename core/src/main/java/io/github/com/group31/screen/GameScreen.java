@@ -8,17 +8,21 @@ import com.badlogic.ashley.utils.ImmutableArray;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.ScreenAdapter;
 import com.badlogic.gdx.graphics.Color;
+import com.badlogic.gdx.maps.objects.RectangleMapObject;
 import com.badlogic.gdx.maps.tiled.TiledMap;
+import com.badlogic.gdx.math.Rectangle;
 import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.physics.box2d.World;
 import com.badlogic.gdx.scenes.scene2d.Stage;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.utils.Disposable;
+import com.badlogic.gdx.utils.TimeUtils;
 import com.badlogic.gdx.utils.viewport.FitViewport;
 import com.badlogic.gdx.utils.viewport.Viewport;
 import io.github.com.group31.GdxGame;
 import io.github.com.group31.asset.MapAsset;
 import io.github.com.group31.asset.SkinAsset;
+import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.audio.AudioService;
 import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.CombatState;
@@ -29,20 +33,25 @@ import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Player;
+import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.component.Trigger;
 import io.github.com.group31.input.GameControllerState;
 import io.github.com.group31.input.KeyboardController;
+import io.github.com.group31.puzzle.ScarecrowPuzzleManager;
 import io.github.com.group31.quest.QuestManager;
+import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.save.SaveData;
 import io.github.com.group31.save.SaveService;
 import io.github.com.group31.system.AiSystem;
 import io.github.com.group31.system.AnimationSystem;
 import io.github.com.group31.system.AttackSystem;
+import io.github.com.group31.system.BombSystem;
 import io.github.com.group31.system.CameraSystem;
 import io.github.com.group31.system.ControllerSystem;
 import io.github.com.group31.system.DamagedSystem;
 import io.github.com.group31.system.DeadSystem;
+import io.github.com.group31.system.DoorSystem;
 import io.github.com.group31.system.FacingSystem;
 import io.github.com.group31.system.FsmSystem;
 import io.github.com.group31.system.ItemSystem;
@@ -53,8 +62,7 @@ import io.github.com.group31.system.PhysicMoveSystem;
 import io.github.com.group31.system.PhysicSystem;
 import io.github.com.group31.system.ProjectileSystem;
 import io.github.com.group31.system.RenderSystem;
-import io.github.com.group31.system.SlashFxLifetimeSystem;
-import io.github.com.group31.system.SlashFxSystem;
+import io.github.com.group31.system.RespawnSystem;
 import io.github.com.group31.system.SpawnSystem;
 import io.github.com.group31.system.TriggerSystem;
 import io.github.com.group31.system.WeaponHandSystem;
@@ -64,10 +72,13 @@ import io.github.com.group31.ui.model.GameViewModel;
 import io.github.com.group31.ui.view.GameView;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.function.Consumer;
 
 public class GameScreen extends ScreenAdapter {
     private static final Family PLAYER_FAMILY = Family.all(Player.class).get();
+    private static final long CHECKPOINT_COOLDOWN_MS = 5000L;
+    private static final float BLOCKED_PORTAL_NOTICE_INTERVAL = 1.5f;
 
     private final GdxGame game;
     private final Stage stage;
@@ -86,6 +97,10 @@ public class GameScreen extends ScreenAdapter {
     private long screenSessionId = 0L;
     private boolean portalTransitionPending = false;
     private boolean checkpointWritesBlocked = false;
+    private long lastCheckpointTime = 0L;
+    private Rectangle lastCheckpointRect = null;
+    private float blockedPortalNoticeCooldown = 0f;
+    private MapAsset lastBlockedPortalTarget = null;
 
     public GameScreen(GdxGame game) {
         this.game = game;
@@ -109,27 +124,25 @@ public class GameScreen extends ScreenAdapter {
         this.engine.addSystem(new FacingSystem());
         this.engine.addSystem(new AttackSystem(physicWorld, audioService));
         this.engine.addSystem(new FsmSystem());
-        // DamagedSystem must run after FsmSystem to correctly
-        // detect when a damaged animation should be played.
-        // This is done by checking if an entity has a Damaged component,
-        // and this component is removed in the DamagedSystem.
+        // DamagedSystem must run after FsmSystem to correctly detect damaged animation transitions.
         this.engine.addSystem(new MapHazardSystem(this.tiledService, this.audioService));
+        this.engine.addSystem(new BombSystem(this.audioService, this.viewModel));
         this.engine.addSystem(new DamagedSystem(viewModel));
         this.engine.addSystem(new TriggerSystem(audioService));
+        this.engine.addSystem(new DoorSystem());
         this.engine.addSystem(new ItemSystem(audioService, viewModel));
         this.engine.addSystem(new LifeSystem(this.viewModel));
-        this.engine.addSystem(new DeadSystem(this.viewModel));
+        this.engine.addSystem(new DeadSystem(this.viewModel, this.tiledAshleyConfigurator));
         this.engine.addSystem(new AnimationSystem(game.getAssetService()));
         this.engine.addSystem(new CameraSystem(game.getCamera()));
-        this.engine.addSystem(new SlashFxLifetimeSystem());
-        this.engine.addSystem(new SlashFxSystem(this.engine, game.getAssetService()));
         WeaponHandSystem weaponHandSystem = new WeaponHandSystem(game.getBatch(), game.getAssetService());
         this.engine.addSystem(weaponHandSystem);
         this.engine.addSystem(new RenderSystem(game.getBatch(), game.getViewport(), game.getCamera(), weaponHandSystem));
         this.engine.addSystem(new PhysicDebugRenderSystem(this.physicWorld, game.getCamera()));
-        this.engine.addSystem(new ProjectileSystem());
+        this.engine.addSystem(new ProjectileSystem(game.getAssetService()));
+        this.engine.addSystem(new RespawnSystem(this.tiledAshleyConfigurator, this.audioService));
         this.engine.addSystem(new ControllerSystem(game, audioService, viewModel,
-            physicWorld, game.getAssetService(), this.keyboardController));
+            physicWorld, game.getAssetService(), tiledAshleyConfigurator, keyboardController));
     }
 
     private void resetInputAndModalState(boolean activateGameState) {
@@ -144,6 +157,7 @@ public class GameScreen extends ScreenAdapter {
         }
         this.viewModel.closeMenu();
         this.viewModel.hideDialogue();
+        this.viewModel.clearFloatingText();
     }
 
     @Override
@@ -152,19 +166,23 @@ public class GameScreen extends ScreenAdapter {
         final long sessionId = ++this.screenSessionId;
         this.portalTransitionPending = false;
         this.checkpointWritesBlocked = false;
+        this.lastCheckpointTime = 0L;
+        this.lastCheckpointRect = null;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
 
+        ScarecrowPuzzleManager.INSTANCE.detachScene();
         disposeGameView();
         this.viewModel.clearPropertyChanges();
         this.game.setInputProcessors(stage, keyboardController);
         resetInputAndModalState(true);
         this.viewModel.resetState();
 
-        gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService());
+        gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService(), engine);
         this.stage.addActor(gameView);
         this.viewModel.onPropertyChange(GameViewModel.PLAYER_DEAD, Boolean.class, isDead -> {
             if (Boolean.TRUE.equals(isDead) && this.active && sessionId == this.screenSessionId) {
                 Gdx.app.debug("GameScreen", "PLAYER_DEAD received! Switching to GameOverScreen...");
-                // postRunnable ensures screen transition happens outside engine.update()
                 Gdx.app.postRunnable(() -> {
                     if (this.active && this.game.getScreen() == GameScreen.this && sessionId == this.screenSessionId) {
                         this.game.setScreen(GameOverScreen.class);
@@ -184,10 +202,12 @@ public class GameScreen extends ScreenAdapter {
         this.tiledService.setLoadTileConsumer(tiledAshleyConfigurator::onLoadTile);
         QuestManager.INSTANCE.setConfigurator(this.tiledAshleyConfigurator);
 
-        this.engine.getSystem(TriggerSystem.class).registerTrigger("portal_trigger", this::portalTrigger);
+        TriggerSystem triggerSystem = this.engine.getSystem(TriggerSystem.class);
+        triggerSystem.registerTrigger("portal_trigger", this::portalTrigger);
+        triggerSystem.registerTrigger("checkpoint_trigger", this::checkpointTrigger);
 
         boolean forceNewGame = this.game.consumeNewGameRequest();
-        MapAsset startMapAsset = MapAsset.ICEMAP1;
+        MapAsset startMapAsset = MapAsset.VILLAGE;
         SaveData loadedData = null;
         String readFailureWarning = null;
 
@@ -198,14 +218,19 @@ public class GameScreen extends ScreenAdapter {
                 loadedData = result.getData();
                 startMapAsset = result.getMapAsset();
             } else if (result.getStatus() == SaveService.LoadStatus.IO_ERROR) {
-                // Never overwrite save.json on Escape/portal/close after an I/O read failure.
                 this.checkpointWritesBlocked = true;
                 readFailureWarning = "[RED]Save read error: checkpoints paused to protect save.json![]";
             } else if (result.getStatus() == SaveService.LoadStatus.MALFORMED) {
-                // Guard against silently replacing malformed saves when entered directly without New Game.
                 this.checkpointWritesBlocked = true;
                 readFailureWarning = "[RED]Save file damaged: checkpoints paused until New Game![]";
             }
+        }
+
+        // Restore respawns BEFORE populating the map; clear stale static state on New Game or load failure.
+        if (loadedData != null) {
+            RespawnState.getInstance().setEntityRespawnTimes(loadedData.respawnTimes);
+        } else {
+            RespawnState.getInstance().setEntityRespawnTimes(null);
         }
 
         TiledMap startMap = this.tiledService.loadMap(startMapAsset);
@@ -214,22 +239,114 @@ public class GameScreen extends ScreenAdapter {
         Entity player = findPlayerEntity();
         if (loadedData != null && player != null) {
             restorePlayerState(player, loadedData, startMap, startMapAsset, true);
+            checkMapPuzzleSetup(startMapAsset);
+            CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
+            if (cameraSystem != null) {
+                cameraSystem.setMap(startMap);
+            }
         } else {
+            ScarecrowPuzzleManager.INSTANCE.reset();
             QuestManager.INSTANCE.setViewModel(viewModel);
             QuestManager.INSTANCE.reset();
             if (player != null) {
                 QuestManager.INSTANCE.setPlayer(player);
-                QuestManager.INSTANCE.updateQuestHUD();
+                QuestManager.INSTANCE.onEnterMap(startMapAsset.name(), player);
+                checkMapPuzzleSetup(startMapAsset);
                 syncHudFromPlayer(player);
-                if (readFailureWarning != null) {
-                    Transform transform = Transform.MAPPER.get(player);
-                    if (transform != null) {
+                CameraSystem cameraSystem = engine.getSystem(CameraSystem.class);
+                if (cameraSystem != null) {
+                    cameraSystem.setMap(startMap);
+                }
+                Transform transform = Transform.MAPPER.get(player);
+                if (transform != null) {
+                    if (readFailureWarning != null) {
                         viewModel.showFloatingText(readFailureWarning,
+                            transform.getPosition().x, transform.getPosition().y + 1f);
+                    } else if (startMapAsset == MapAsset.VILLAGE) {
+                        viewModel.showFloatingText("[YELLOW]Speak to the Chief south of the well (press E)![]",
                             transform.getPosition().x, transform.getPosition().y + 1f);
                     }
                 }
+            } else {
+                checkMapPuzzleSetup(startMapAsset);
             }
         }
+    }
+
+    private void checkpointTrigger(Trigger trigger, Entity player) {
+        if (!this.active || this.portalTransitionPending || this.game.getScreen() != this || !isLivingPlayer(player)) {
+            return;
+        }
+        if (lastCheckpointTime != 0L && TimeUtils.timeSinceMillis(lastCheckpointTime) < CHECKPOINT_COOLDOWN_MS) {
+            return;
+        }
+
+        Rectangle currentRect = null;
+        if (trigger.getMapObject() instanceof RectangleMapObject rectObj) {
+            currentRect = rectObj.getRectangle();
+        }
+        if (lastCheckpointRect != null && currentRect != null && lastCheckpointRect.equals(currentRect)) {
+            return;
+        }
+
+        if (this.checkpointWritesBlocked) {
+            Transform transform = Transform.MAPPER.get(player);
+            if (transform != null) {
+                viewModel.showFloatingText("[RED]Checkpoint paused: save file protected![]",
+                    transform.getPosition().x, transform.getPosition().y + 1f);
+            }
+            return;
+        }
+
+        boolean saved = saveGame(true);
+        if (!saved) {
+            Transform transform = Transform.MAPPER.get(player);
+            if (transform != null) {
+                viewModel.showFloatingText("[RED]Checkpoint save failed![]",
+                    transform.getPosition().x, transform.getPosition().y + 1f);
+            }
+            return;
+        }
+
+        lastCheckpointRect = currentRect;
+        lastCheckpointTime = TimeUtils.millis();
+
+        Transform transform = Transform.MAPPER.get(player);
+        if (transform != null) {
+            viewModel.showFloatingText("[GREEN]Checkpoint Reached! Game Saved.[]",
+                transform.getPosition().x, transform.getPosition().y + 1f);
+        }
+        audioService.playSound(SoundAsset.PICKUP);
+    }
+
+    /**
+     * Atomically saves living player state. When {@code restoreHealth} is true, full health
+     * is written to the snapshot and applied to the live player only if the save succeeds.
+     */
+    public boolean saveGame(boolean restoreHealth) {
+        if (this.checkpointWritesBlocked) {
+            return false;
+        }
+        SaveService saveService = game.getSaveService();
+        Entity player = findPlayerEntity();
+        if (saveService == null || !isLivingPlayer(player)) {
+            return false;
+        }
+
+        SaveData snapshot = capturePlayerSnapshot(player, currentMapAsset());
+        if (restoreHealth) {
+            snapshot.playerHp = snapshot.playerMaxHp;
+        }
+
+        boolean saved = saveService.save(snapshot);
+        if (saved && restoreHealth) {
+            Life life = Life.MAPPER.get(player);
+            if (life != null) {
+                life.setLife(life.getMaxLife());
+                viewModel.updateLifeInfo(life.getMaxLife(), life.getLife());
+            }
+        }
+        return saved;
     }
 
     @Override
@@ -240,6 +357,9 @@ public class GameScreen extends ScreenAdapter {
         this.active = false;
         this.screenSessionId++;
         this.portalTransitionPending = false;
+        this.lastCheckpointRect = null;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
 
         // Only save when the player is alive; never overwrite a valid checkpoint with dead state.
         Entity player = findPlayerEntity();
@@ -247,6 +367,8 @@ public class GameScreen extends ScreenAdapter {
             saveLivingCheckpoint(player, currentMapAsset());
         }
 
+        ScarecrowPuzzleManager.INSTANCE.detachScene();
+        ScarecrowPuzzleManager.INSTANCE.setViewModel(null);
         this.viewModel.clearPropertyChanges();
         resetInputAndModalState(false);
         this.engine.removeAllEntities();
@@ -280,6 +402,9 @@ public class GameScreen extends ScreenAdapter {
     @Override
     public void render(float delta) {
         delta = Math.min(1 / 30f, delta);
+        if (blockedPortalNoticeCooldown > 0f) {
+            blockedPortalNoticeCooldown = Math.max(0f, blockedPortalNoticeCooldown - delta);
+        }
         engine.update(delta);
 
         uiViewport.apply();
@@ -301,6 +426,55 @@ public class GameScreen extends ScreenAdapter {
         disposeGameView();
     }
 
+    /**
+     * Checks whether travel from {@code currentMap} to {@code targetMap} is allowed given the
+     * player's inventory, quest stage, and stage-6 investigation progress. Enforces first-departure
+     * gates from VILLAGE south (Rusty Sword / stage >= 6, completed investigation, and Jungle Pass)
+     * and north (Chief report + Magic Shard), while allowing backward travel within regions.
+     */
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap, Inventory inventory) {
+        return isPortalAllowed(currentMap, targetMap, inventory,
+            QuestManager.INSTANCE.getStage(),
+            QuestManager.INSTANCE.getVillageInvestigationStage());
+    }
+
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap, Inventory inventory, int questStage) {
+        int legacyInvestigation = questStage >= 6
+            ? QuestManager.INVESTIGATION_COMPLETE
+            : QuestManager.INVESTIGATION_NOT_STARTED;
+        return isPortalAllowed(currentMap, targetMap, inventory, questStage, legacyInvestigation);
+    }
+
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap,
+                                          Inventory inventory, int questStage,
+                                          int villageInvestigationStage) {
+        return isPortalAllowed(currentMap, targetMap, inventory, null, questStage, villageInvestigationStage);
+    }
+
+    public static boolean isPortalAllowed(MapAsset currentMap, MapAsset targetMap,
+                                          Inventory inventory, CombatState combatState,
+                                          int questStage, int villageInvestigationStage) {
+        if (targetMap == null) {
+            return false;
+        }
+        if (currentMap == MapAsset.VILLAGE && targetMap == MapAsset.JUNGLEMAP1) {
+            boolean hasJunglePass = inventory != null && inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY) > 0;
+            boolean investigationComplete = questStage > 6
+                || (questStage == 6 && villageInvestigationStage >= QuestManager.INVESTIGATION_COMPLETE);
+            return hasJunglePass && investigationComplete;
+        }
+        if (currentMap == MapAsset.VILLAGE && targetMap == MapAsset.ICEMAP1) {
+            return questStage >= 12 && inventory != null && inventory.getItemCount(Item.Type.MAGIC_SHARD) > 0;
+        }
+        if (currentMap == MapAsset.ICEMAP3 && targetMap == MapAsset.DUNGEONMAP2) {
+            boolean hasGoldKey = inventory != null && inventory.getItemCount(Item.Type.GOLD_KEY) > 0;
+            boolean forged = questStage >= 20;
+            boolean hasSword = combatState != null && combatState.getUnlockedWeapons().contains(Weapon.SWORD);
+            return hasGoldKey && forged && hasSword;
+        }
+        return true;
+    }
+
     private void portalTrigger(Trigger trigger, Entity player) {
         if (!this.active || this.portalTransitionPending || this.game.getScreen() != this) {
             return;
@@ -315,26 +489,35 @@ public class GameScreen extends ScreenAdapter {
             return;
         }
 
-        if (targetMapAsset == MapAsset.JUNGLEMAP1) {
-            Inventory inventory = Inventory.MAPPER.get(player);
-            int jungleMapKeys = inventory != null ? inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY) : 0;
-            if (jungleMapKeys <= 0) {
+        MapAsset currentMap = currentMapAsset();
+        Inventory inventory = Inventory.MAPPER.get(player);
+        CombatState combatState = CombatState.MAPPER.get(player);
+        int questStage = QuestManager.INSTANCE.getStage();
+        int investigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
+        boolean missingTreasure = currentMap == MapAsset.DUNGEONMAP3 && targetMapAsset == MapAsset.ICEMAP3
+            && questStage == 20 && !QuestManager.INSTANCE.canLeaveSanctum();
+        if (missingTreasure || !isPortalAllowed(currentMap, targetMapAsset, inventory, combatState, questStage, investigationStage)) {
+            if (this.blockedPortalNoticeCooldown <= 0f || targetMapAsset != this.lastBlockedPortalTarget) {
+                String gateMessage = QuestManager.INSTANCE.checkPortalGate(currentMap, targetMapAsset, player);
                 Transform transform = Transform.MAPPER.get(player);
-                if (transform != null) {
-                    viewModel.showFloatingText("[RED]Yeu cau: Ban do da de (Jungle Map Key)![]",
+                if (transform != null && gateMessage != null) {
+                    viewModel.showFloatingText(gateMessage,
                         transform.getPosition().x, transform.getPosition().y + 1f);
                 }
-                return;
+                this.blockedPortalNoticeCooldown = BLOCKED_PORTAL_NOTICE_INTERVAL;
+                this.lastBlockedPortalTarget = targetMapAsset;
             }
+            return;
         }
 
         Float targetX = trigger.getMapObject().getProperties().get("targetX", Float.class);
         Float targetY = trigger.getMapObject().getProperties().get("targetY", Float.class);
 
         this.portalTransitionPending = true;
+        this.blockedPortalNoticeCooldown = 0f;
+        this.lastBlockedPortalTarget = null;
         final long sessionId = this.screenSessionId;
 
-        // Transition asynchronously via postRunnable to stay outside Ashley's update loop.
         Gdx.app.postRunnable(() -> {
             if (!this.active || this.game.getScreen() != GameScreen.this || sessionId != this.screenSessionId) {
                 return;
@@ -348,7 +531,9 @@ public class GameScreen extends ScreenAdapter {
                 // 1. Capture live player snapshot before clearing entities
                 SaveData snapshot = capturePlayerSnapshot(currentPlayer, currentMapAsset());
 
-                // 2. Reset input/modal/NPC/dash state and clear current map entities
+                // 2. Reset input/modal/NPC/dash/checkpoint state, detach puzzle scene refs, and clear current map entities
+                this.lastCheckpointRect = null;
+                ScarecrowPuzzleManager.INSTANCE.detachScene();
                 resetInputAndModalState(true);
                 engine.removeAllEntities();
 
@@ -356,7 +541,7 @@ public class GameScreen extends ScreenAdapter {
                 TiledMap newMap = tiledService.loadMap(targetMapAsset);
                 tiledService.setMap(newMap);
 
-                // 4. Place destination player, restore state, run quest checks after inventory, then save checkpoint
+                // 4. Place destination player, restore state, run quest/puzzle checks after inventory, then save checkpoint
                 Entity newPlayer = findPlayerEntity();
                 if (newPlayer != null) {
                     if (targetX != null && targetY != null) {
@@ -372,7 +557,10 @@ public class GameScreen extends ScreenAdapter {
                     }
 
                     restorePlayerState(newPlayer, snapshot, newMap, targetMapAsset, false);
+                    checkMapPuzzleSetup(targetMapAsset);
                     saveLivingCheckpoint(newPlayer, targetMapAsset);
+                } else {
+                    checkMapPuzzleSetup(targetMapAsset);
                 }
             } finally {
                 if (sessionId == this.screenSessionId) {
@@ -380,6 +568,34 @@ public class GameScreen extends ScreenAdapter {
                 }
             }
         });
+    }
+
+    private void checkMapPuzzleSetup(MapAsset mapAsset) {
+        if (mapAsset == MapAsset.JUNGLEMAP2) {
+            ScarecrowPuzzleManager.INSTANCE.detachScene();
+            ScarecrowPuzzleManager.INSTANCE.setViewModel(viewModel);
+
+            ImmutableArray<Entity> tiledEntities = engine.getEntitiesFor(Family.all(Tiled.class).get());
+            Entity silverCupEntity = null;
+            for (Entity e : tiledEntities) {
+                Tiled tiled = Tiled.MAPPER.get(e);
+                if (tiled != null && (tiled.getTileId() == 29
+                    || (tiled.getMapObjectRef() != null && "silvercup".equalsIgnoreCase(tiled.getMapObjectRef().getName())))) {
+                    silverCupEntity = e;
+                    break;
+                }
+            }
+            ScarecrowPuzzleManager.INSTANCE.registerSilverCup(silverCupEntity, engine);
+
+            if (gameView != null) {
+                gameView.setupScarecrowLabels(engine);
+            }
+        } else {
+            ScarecrowPuzzleManager.INSTANCE.detachScene();
+            if (gameView != null) {
+                gameView.clearScarecrowLabels();
+            }
+        }
     }
 
     private Entity findPlayerEntity() {
@@ -402,7 +618,7 @@ public class GameScreen extends ScreenAdapter {
                 return asset;
             }
         }
-        return MapAsset.ICEMAP1;
+        return MapAsset.VILLAGE;
     }
 
     private SaveData capturePlayerSnapshot(Entity player, MapAsset mapAsset) {
@@ -434,7 +650,7 @@ public class GameScreen extends ScreenAdapter {
             }
         }
 
-        MapAsset resolvedMap = mapAsset != null ? mapAsset : MapAsset.ICEMAP1;
+        MapAsset resolvedMap = mapAsset != null ? mapAsset : MapAsset.VILLAGE;
         data.mapName = resolvedMap.name();
         data.hasValidMap = true;
 
@@ -442,11 +658,20 @@ public class GameScreen extends ScreenAdapter {
         if (inventory != null) {
             data.playerPotions = inventory.getItemCount(Item.Type.POTION_HEALTH);
             data.playerCoins = inventory.getItemCount(Item.Type.COIN);
+            data.playerSilverCoins = inventory.getItemCount(Item.Type.SILVER_COIN);
             data.playerKeys = inventory.getItemCount(Item.Type.KEY);
             data.playerGoldKeys = inventory.getItemCount(Item.Type.GOLD_KEY);
             data.playerSilverKeys = inventory.getItemCount(Item.Type.SILVER_KEY);
             data.playerSoothingHerbs = inventory.getItemCount(Item.Type.SOOTHING_HERB);
             data.playerJungleMapKeys = inventory.getItemCount(Item.Type.JUNGLE_MAP_KEY);
+            data.playerSilverCups = inventory.getItemCount(Item.Type.SILVER_CUP);
+            data.playerHeartContainers = inventory.getItemCount(Item.Type.HEART_CONTAINER);
+            data.playerLaurelLeaves = inventory.getItemCount(Item.Type.LAUREL_LEAF);
+            data.playerMagicShards = inventory.getItemCount(Item.Type.MAGIC_SHARD);
+            data.playerFrostOres = inventory.getItemCount(Item.Type.FROST_IRON_ORE);
+            data.playerFishingRods = inventory.getItemCount(Item.Type.HEIRLOOM_FISHING_ROD);
+            data.playerSacredWaters = inventory.getItemCount(Item.Type.SACRED_SPRING_WATER);
+            data.playerFrozenHearts = inventory.getItemCount(Item.Type.FROZEN_HEART);
         }
 
         CombatState cs = CombatState.MAPPER.get(player);
@@ -462,7 +687,28 @@ public class GameScreen extends ScreenAdapter {
         }
 
         data.questStage = QuestManager.INSTANCE.getStage();
+        data.dungeonProgress = QuestManager.INSTANCE.getDungeonProgress();
         data.slimesDefeated = QuestManager.INSTANCE.getSlimesDefeated();
+        data.villageInvestigationStage = QuestManager.INSTANCE.getVillageInvestigationStage();
+        data.hasVillageInvestigationStage = true;
+        data.frostOreCount = QuestManager.INSTANCE.getFrostOreCount();
+        data.hasSacredSpringWater = QuestManager.INSTANCE.isHasSacredSpringWater();
+        data.hasFrozenHeart = QuestManager.INSTANCE.isHasFrozenHeart();
+        data.fishingRodSpawned = QuestManager.INSTANCE.isFishingRodSpawned();
+        data.snowSpriteDefeated = QuestManager.INSTANCE.isSnowSpriteDefeated();
+        data.bowTrainingOffered = QuestManager.INSTANCE.isBowTrainingOffered();
+        data.wandRewardOffered = QuestManager.INSTANCE.isWandRewardOffered();
+        data.scarecrowHits1 = ScarecrowPuzzleManager.INSTANCE.getHits(1);
+        data.scarecrowHits2 = ScarecrowPuzzleManager.INSTANCE.getHits(2);
+        data.scarecrowHits3 = ScarecrowPuzzleManager.INSTANCE.getHits(3);
+        data.scarecrowSolved = ScarecrowPuzzleManager.INSTANCE.isSolved();
+        data.forestCoinCollected = QuestManager.INSTANCE.isForestCoinCollected();
+        data.forestCupCollected = QuestManager.INSTANCE.isForestCupCollected()
+            || ScarecrowPuzzleManager.INSTANCE.isSilverCupCollected();
+        data.forestKeyCollected = QuestManager.INSTANCE.isForestKeyCollected();
+        data.legacyCoinRelicEligible = QuestManager.INSTANCE.isLegacyCoinRelicEligible();
+        data.hasForestTrialState = true;
+        data.respawnTimes = new HashMap<>(RespawnState.getInstance().getEntityRespawnTimes());
         return data;
     }
 
@@ -497,11 +743,20 @@ public class GameScreen extends ScreenAdapter {
         if (inventory != null) {
             inventory.setItemCount(Item.Type.POTION_HEALTH, data.playerPotions);
             inventory.setItemCount(Item.Type.COIN, data.playerCoins);
+            inventory.setItemCount(Item.Type.SILVER_COIN, data.playerSilverCoins);
             inventory.setItemCount(Item.Type.KEY, data.playerKeys);
             inventory.setItemCount(Item.Type.GOLD_KEY, data.playerGoldKeys);
             inventory.setItemCount(Item.Type.SILVER_KEY, data.playerSilverKeys);
             inventory.setItemCount(Item.Type.SOOTHING_HERB, data.playerSoothingHerbs);
             inventory.setItemCount(Item.Type.JUNGLE_MAP_KEY, data.playerJungleMapKeys);
+            inventory.setItemCount(Item.Type.SILVER_CUP, data.playerSilverCups);
+            inventory.setItemCount(Item.Type.HEART_CONTAINER, data.playerHeartContainers);
+            inventory.setItemCount(Item.Type.LAUREL_LEAF, data.playerLaurelLeaves);
+            inventory.setItemCount(Item.Type.MAGIC_SHARD, data.playerMagicShards);
+            inventory.setItemCount(Item.Type.FROST_IRON_ORE, data.playerFrostOres);
+            inventory.setItemCount(Item.Type.HEIRLOOM_FISHING_ROD, data.playerFishingRods);
+            inventory.setItemCount(Item.Type.SACRED_SPRING_WATER, data.playerSacredWaters);
+            inventory.setItemCount(Item.Type.FROZEN_HEART, data.playerFrozenHearts);
         }
 
         CombatState cs = CombatState.MAPPER.get(player);
@@ -524,10 +779,37 @@ public class GameScreen extends ScreenAdapter {
             cs.setCurrentIndex(idx);
         }
 
-        // Apply quest state & checks AFTER restoring inventory and weapons.
+        // Apply quest & forest trial state AFTER restoring inventory and weapons.
+        ScarecrowPuzzleManager.INSTANCE.restoreState(
+            data.scarecrowHits1,
+            data.scarecrowHits2,
+            data.scarecrowHits3,
+            data.scarecrowSolved,
+            data.forestCupCollected || data.playerSilverCups > 0 || data.questStage >= 9
+        );
         QuestManager.INSTANCE.setViewModel(viewModel);
         QuestManager.INSTANCE.setPlayer(player);
-        QuestManager.INSTANCE.restoreState(data.questStage, data.slimesDefeated);
+        QuestManager.INSTANCE.restoreState(
+            data.questStage,
+            data.slimesDefeated,
+            data.frostOreCount,
+            data.hasSacredSpringWater,
+            data.hasFrozenHeart,
+            data.fishingRodSpawned,
+            data.villageInvestigationStage
+        );
+        QuestManager.INSTANCE.restoreDungeonProgress(data.dungeonProgress);
+        QuestManager.INSTANCE.restoreIceWorldExtras(
+            data.snowSpriteDefeated,
+            data.bowTrainingOffered,
+            data.wandRewardOffered
+        );
+        QuestManager.INSTANCE.restoreForestTrialState(
+            data.forestCoinCollected || data.playerSilverCoins > 0,
+            data.forestCupCollected || data.playerSilverCups > 0,
+            data.forestKeyCollected || data.playerSilverKeys > 0,
+            data.legacyCoinRelicEligible
+        );
         QuestManager.INSTANCE.onEnterMap(mapAsset.name(), player);
 
         syncHudFromPlayer(player);
@@ -569,16 +851,16 @@ public class GameScreen extends ScreenAdapter {
         viewModel.updateCombatState(cs);
     }
 
-    private void saveLivingCheckpoint(Entity player, MapAsset mapAsset) {
+    private boolean saveLivingCheckpoint(Entity player, MapAsset mapAsset) {
         if (this.checkpointWritesBlocked) {
-            return;
+            return false;
         }
         SaveService saveService = game.getSaveService();
         if (saveService == null || !isLivingPlayer(player)) {
-            return;
+            return false;
         }
         SaveData snapshot = capturePlayerSnapshot(player, mapAsset);
-        saveService.save(snapshot);
+        return saveService.save(snapshot);
     }
 
     private static boolean isWithinMapBounds(TiledMap map, float worldX, float worldY) {

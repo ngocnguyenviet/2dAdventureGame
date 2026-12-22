@@ -1,0 +1,52 @@
+[frame=0049 step=01] PASS: Loaded VILLAGE from synthetic stage-6 save
+[frame=0049 step=01] PASS: Stage 6 investigation complete with 15 unrelated coins and Jungle Pass
+[frame=0060 step=02] PASS: Crossing south portal into JUNGLEMAP1 advances Stage 6 -> 7
+[frame=0073 step=04] PASS: Jungle 1 Stone Table opens readable dialogue: Trial of Courage: Three coins glint in this grove, yet two are traps.
+[frame=0096 step=07] PASS: Talking to Forest Spirit advances Stage 7 -> 8
+[frame=0096 step=07] PASS: Forest Spirit speaker label clean: Hold, traveler. I sense the village plague on you. The cure lies inside the sealed cave.
+[frame=0129 step=09] PASS: Q opens Quest Journal tab
+[frame=0134 step=10] PASS: 15 money coins alone fail the Silver Coin trial
+[frame=0141 step=11] PASS: coin1 spawned 2 live trap bombs
+[frame=0212 step=12] PASS: coin1 bombs detonated and cleaned up
+[frame=0212 step=12] PASS: coin1 bomb damage is recoverable (hp=12.149996)
+[frame=0224 step=14] PASS: coin2 spawned 3 ambush slimes (found=3)
+[frame=0234 step=16] PASS: coin3 gave 1 SILVER_COIN and preserved 15 unrelated COIN
+[frame=0245 step=17] PASS: Arrived on JUNGLEMAP2 keeping Silver Coin and 15 unrelated coins
+[frame=0255 step=19] PASS: Unsolved cup body disabled
+[frame=0255 step=19] PASS: Hidden Silver Cup CANNOT be claimed via E before solving scarecrows
+[frame=0276 step=191] PASS: Confirmed Rusty Sword equipped
+[frame=0276 step=191] PASS: Single melee swing incremented scarecrow_1 by exactly 1 (no double strike)
+[frame=0297 step=192] PASS: First strike on scarecrow_2 -> 1/2
+[frame=0318 step=193] PASS: Second strike on scarecrow_2 -> 2/2
+[frame=0338 step=21] PASS: Partial scarecrow counters (1/1, 2/2, 0/3) persisted across Escape -> Continue reload
+[frame=0359 step=22] PASS: Scarecrow_3 hit #1 registered exact count
+[frame=0380 step=22] PASS: Scarecrow_3 hit #2 registered exact count
+[frame=0401 step=22] PASS: Scarecrow_3 hit #3 registered exact count
+[frame=0401 step=22] PASS: Scarecrow puzzle solved on 1/2/3!
+[frame=0408 step=24] PASS: Solved scarecrows revealed Silver Cup in the center clearing
+[frame=0421 step=26] PASS: Solved-but-unclaimed Silver Cup survived Escape -> Continue reload
+[frame=0431 step=28] PASS: Picked up revealed Silver Cup via E
+[frame=0442 step=29] PASS: Arrived on JUNGLEMAP3 carrying Silver Coin and Silver Cup
+[frame=0454 step=31] PASS: Jungle 3 chest3 trap dealt recoverable damage (hp=18.05)
+[frame=0466 step=33] PASS: chest2 spawned all 4 skulls inside map bounds (found=4)
+[frame=0466 step=33] PASS: Spawned skull inside map bounds at (20.074493,10.429014)
+[frame=0466 step=33] PASS: Spawned skull inside map bounds at (23.955454,8.949394)
+[frame=0466 step=33] PASS: Spawned skull inside map bounds at (16.3146,10.128442)
+[frame=0466 step=33] PASS: Spawned skull inside map bounds at (19.58982,7.615219)
+[frame=0476 step=35] PASS: chest1 granted Silver Key (3/3 relics)
+[frame=0481 step=36] PASS: I opens Inventory tab
+[frame=0492 step=37] PASS: Revisit JUNGLEMAP2 has no duplicate Silver Cup
+[frame=0503 step=38] PASS: Revisit JUNGLEMAP1 has no duplicate coin3
+[frame=0514 step=40] PASS: Forest Spirit hand-in advanced Stage 8 -> 9
+[frame=0514 step=40] PASS: Hand-in consumed 1 of each silver relic and preserved 15 unrelated coins
+[frame=0551 step=415] PASS: Unclaimed Golden Key after regular save/continue
+[frame=0551 step=415] PASS: Exactly one Golden Key restored at Spirit
+[frame=0551 step=415] PASS: Physical Golden Key spawned beside Forest Spirit
+[frame=0560 step=42] PASS: Picked up Golden Key -> Stage 10
+[frame=0571 step=43] PASS: Returned north to VILLAGE at Stage 10 with Golden Key
+[frame=0571 step=43] PASS: Found Village Chief on VILLAGE
+[frame=0582 step=45] PASS: Chief report advanced Stage 10 -> 11 with +30 coins (total 45)
+[frame=0603 step=455] PASS: Chief spawned physical Magic Shard
+[frame=0612 step=46] PASS: Magic Shard pickup advanced Stage 11 -> 12
+[frame=0623 step=47] PASS: Entered ICEMAP1 through north gate at Stage 13 with Gold Key, Magic Shard, and 45 coins
+[frame=0623 step=47] MAIN WALKTHROUGH COMPLETE!

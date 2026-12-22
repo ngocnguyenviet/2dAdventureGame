@@ -16,28 +16,40 @@ import io.github.com.group31.component.Experience;
 import io.github.com.group31.component.Fsm;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Player;
+import io.github.com.group31.component.Respawnable;
 import io.github.com.group31.component.Tiled;
+import io.github.com.group31.component.Transform;
+import io.github.com.group31.quest.QuestManager;
+import io.github.com.group31.save.RespawnState;
+import io.github.com.group31.tiled.TiledAshleyConfigurator;
 import io.github.com.group31.ui.model.GameViewModel;
 
 /**
  * DeadSystem: waits for dead enemy's death animation to finish,
- * awards XP and death side-effects once, then removes the entity or
- * transitions persistent ruined structures out of death handling permanently.
+ * awards XP once, settles terminal ruins or removes dead entities safely after iteration,
+ * and triggers quest, boss drop, and respawn hooks.
  */
 public class DeadSystem extends IteratingSystem {
     private static final float REMOVAL_DELAY = 1.5f;
     private static final int SLIME_TILE_ID = 9;
     private static final int GREEN_TOWER_TILE_ID = 15;
     private static final int BOSS_TILE_ID = 16;
+    private static final int SNOW_SPRITE_TILE_ID = 19;
 
     private final GameViewModel viewModel;
+    private final TiledAshleyConfigurator configurator;
     private final Array<Entity> toRemove = new Array<>();
     private final Array<Entity> toFinalizeTowers = new Array<>();
     private ImmutableArray<Entity> playerEntities;
 
     public DeadSystem(GameViewModel viewModel) {
+        this(viewModel, null);
+    }
+
+    public DeadSystem(GameViewModel viewModel, TiledAshleyConfigurator configurator) {
         super(Family.all(Dead.class).get());
         this.viewModel = viewModel;
+        this.configurator = configurator;
     }
 
     @Override
@@ -83,7 +95,7 @@ public class DeadSystem extends IteratingSystem {
         boolean animDone = (anim == null) || (anim.getAnimation() == null) || anim.isFinished();
 
         if (animDone && dead.getTimer() >= REMOVAL_DELAY) {
-            // Không xóa Player — Player chết được xử lý bởi Game Over screen
+            // Do not remove Player — player death is handled by GameOverScreen
             if (Player.MAPPER.has(entity)) {
                 return;
             }
@@ -106,15 +118,40 @@ public class DeadSystem extends IteratingSystem {
             // If it is a green tower, keep it on the map permanently as a ruined structure.
             Tiled tiled = Tiled.MAPPER.get(entity);
             if (isGreenTower(tiled)) {
+                Respawnable tower = Respawnable.MAPPER.get(entity);
+                if (tower != null) {
+                    RespawnState.getInstance().registerDeath(tower.getEntityId(), -1f);
+                }
                 toFinalizeTowers.add(entity);
                 return;
             }
 
+            Respawnable respawnable = entity.getComponent(Respawnable.class);
+            if (respawnable != null) {
+                RespawnState.getInstance().registerDeath(respawnable.getEntityId(), respawnable.getRespawnTimeSec());
+            }
+
             if (isGiantBlueSamurai(tiled)) {
                 removeStoneBlockGates();
+                QuestManager.INSTANCE.onGuardianDefeated();
+                Transform transform = Transform.MAPPER.get(entity);
+                if (transform != null && configurator != null) {
+                    configurator.spawnLaurelLeaf(transform.getPosition().x, transform.getPosition().y);
+                }
             }
             if (tiled != null && tiled.getTileId() == SLIME_TILE_ID) {
-                io.github.com.group31.quest.QuestManager.INSTANCE.onSlimeDefeated();
+                String slimeId = respawnable != null ? respawnable.getEntityId() : null;
+                boolean timedRespawn = respawnable != null && respawnable.getRespawnTimeSec() != 0f;
+                QuestManager.INSTANCE.onSlimeDefeated(slimeId, timedRespawn);
+            }
+            if (tiled != null && tiled.getTileId() == SNOW_SPRITE_TILE_ID) {
+                Transform transform = Transform.MAPPER.get(entity);
+                if (transform != null) {
+                    QuestManager.INSTANCE.onSnowSpriteDefeated(
+                        transform.getPosition().x,
+                        transform.getPosition().y
+                    );
+                }
             }
 
             toRemove.add(entity);

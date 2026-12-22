@@ -1,0 +1,17 @@
+DUNGEONMAP2 start blocked 0
+visited 4817
+10 16.7 OK
+DUNGEONMAP4 start blocked 0
+visited 310380
+47 118 OK
+DUNGEONMAP1 start blocked 0
+visited 6167
+19.5 17 OK
+DUNGEONMAP3 start blocked 0
+visited 10158
+14.55 16 OK
+6 15.5 OK
+23 15.5 OK
+6 4.5 OK
+23 4.5 OK
+14.5 12.5 OK

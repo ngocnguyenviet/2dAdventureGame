@@ -4,6 +4,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.Color;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.NinePatch;
+import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.scenes.scene2d.ui.Cell;
 import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
@@ -13,19 +14,15 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable;
 import com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable;
 import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable;
-import com.badlogic.gdx.graphics.g2d.TextureRegion;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.Disposable;
 import com.github.tommyettinger.textra.Styles;
 import com.github.tommyettinger.textra.TypingLabel;
 
 /**
- * Hộp thoại NPC dùng DialogBoxFaceset.png (Ninja Adventure Pack) làm nền 9-patch.
- * Layout: [Faceset 38×38] | [Tên NPC / Nội dung thoại]
- *
- * BUG FIX: TypingLabel.setWrap(true) yêu cầu cell có width xác định TRƯỚC khi layout.
- * Giải pháp: thêm TypingLabel trực tiếp vào right column với width=0 grow,
- * và gọi invalidateHierarchy() sau khi add để buộc Table tính lại layout.
+ * Adaptive NPC dialogue box using DialogBoxFaceset.png as a compact 9-patch frame
+ * and expanding upward onto a clean speech panel when longer lines require more height.
+ * Preserves bottom-left faceset portrait framing and high-contrast dark ink typography.
  */
 public class DialogueBox extends Table implements Disposable {
 
@@ -48,7 +45,7 @@ public class DialogueBox extends Table implements Disposable {
     private static final int   FACESET_FRAME_W = 48;
     private static final int   FACESET_FRAME_H = 49;
 
-    // Kích thước slot faceset trong hộp thoại (pixel UI)
+    // Faceset slot dimensions (UI pixels)
     private static final float FACESET_W = 38f;
     private static final float FACESET_H = 38f;
 
@@ -88,7 +85,6 @@ public class DialogueBox extends Table implements Disposable {
         super(skin);
         this.skin = skin;
 
-        // ── Nền 9-patch từ DialogBoxFaceset.png ───────────────────────────
         dialogBgTexture = new Texture(Gdx.files.internal("ui/DialogBoxFaceset.png"));
         dialogBgTexture.setFilter(Texture.TextureFilter.Nearest, Texture.TextureFilter.Nearest);
 
@@ -100,10 +96,9 @@ public class DialogueBox extends Table implements Disposable {
         this.expandedBgDrawable = expandedSpeechBg != null ? expandedSpeechBg : this.compactBgDrawable;
         setBackground(this.compactBgDrawable);
 
-        // Do not use outer pad because we want the faceset frame anchored flush to bottom-left
         pad(0);
 
-        // ── Cột trái: khung portrait cố định 48x49 + ảnh faceset 38x38 ────
+        // Left column: fixed 48x49 portrait frame + 38x38 faceset image
         TextureRegion portraitFrameRegion = new TextureRegion(
             dialogBgTexture, (int) FACESET_FRAME_X, FACESET_FRAME_Y, FACESET_FRAME_W, FACESET_FRAME_H
         );
@@ -124,8 +119,7 @@ public class DialogueBox extends Table implements Disposable {
         facesetContainer.align(Align.bottomLeft);
         facesetContainer.add(facesetStack).size(FACESET_FRAME_W, FACESET_FRAME_H).bottom().left();
 
-        // ── Cột phải: table chứa tên + text ───────────────────────────────
-        // Pale interior of DialogBoxFaceset.png (300x58) begins at y=14px from top and ends at y=51px.
+        // Right column: speaker name + wrapped typing text
         rightCol = new Table();
         rightCol.align(Align.topLeft);
         rightCol.pad(COMPACT_PAD_TOP, RIGHT_PAD_LEFT, COMPACT_PAD_BOTTOM, RIGHT_PAD_RIGHT);
@@ -142,37 +136,40 @@ public class DialogueBox extends Table implements Disposable {
         }
         dialogueBodyStyle.fontColor = new Color(BODY_INK_COLOR);
 
-        // Tên NPC
         nameLabel = new Label("", nameStyle);
         rightCol.add(nameLabel).left().padBottom(NAME_PAD_BOTTOM).row();
 
-        // Placeholder cho TypingLabel – sẽ được thêm vào trong show()
         dialogueLabel = new TypingLabel("", dialogueBodyStyle);
         dialogueLabel.setWrap(true);
         dialogueLabel.setAlignment(Align.topLeft);
         dialogueLabelCell = rightCol.add(dialogueLabel).width(TEXT_AREA_WIDTH).left().top();
 
-        // ── Ghép layout chính ─────────────────────────────────────────────
         add(facesetContainer).width(FACESET_COL_WIDTH).fillY().bottom().left();
         add(rightCol).grow().left().top();
 
-        // ── Kích thước mặc định (UI world 320x180) ────────────────────────
         setSize(BOX_WIDTH, COMPACT_HEIGHT);
         setPosition(BOX_X, BOX_Y);
     }
 
     /**
-     * Hiển thị dialogue với faceset tùy chọn.
-     *
-     * @param npcName        Tên NPC.
-     * @param text           Nội dung thoại.
-     * @param facesetTexture Texture avatar NPC, hoặc null nếu không có.
+     * Show dialogue with optional NPC faceset texture.
      */
     public void show(String npcName, String text, Texture facesetTexture) {
-        // Cập nhật tên
-        nameLabel.setText(npcName);
+        String safeName = npcName != null ? npcName : "";
+        String safeText = text != null ? text : "";
 
-        // Cập nhật avatar
+        nameLabel.setFontScale(1f);
+        nameLabel.setText(safeName);
+        if (safeName.isBlank()) {
+            nameLabel.setVisible(false);
+        } else {
+            nameLabel.setVisible(true);
+            float prefWidth = nameLabel.getPrefWidth();
+            if (prefWidth > TEXT_AREA_WIDTH) {
+                nameLabel.setFontScale(TEXT_AREA_WIDTH / prefWidth);
+            }
+        }
+
         if (facesetTexture != null) {
             facesetImage.setDrawable(new TextureRegionDrawable(new TextureRegion(facesetTexture)));
             facesetImage.setVisible(true);
@@ -181,8 +178,7 @@ public class DialogueBox extends Table implements Disposable {
             facesetImage.setVisible(false);
         }
 
-        // Tạo TypingLabel mới (để reset hiệu ứng gõ chữ từ đầu)
-        dialogueLabel = new TypingLabel("{SPEED=0.5}" + text, dialogueBodyStyle);
+        dialogueLabel = new TypingLabel("{SPEED=0.5}" + safeText, dialogueBodyStyle);
         dialogueLabel.setWrap(true);
         dialogueLabel.setAlignment(Align.topLeft);
 
@@ -192,11 +188,10 @@ public class DialogueBox extends Table implements Disposable {
         dialogueLabel.getFont().regenerateLayout(dialogueLabel.getWorkingLayout());
         float wrappedTextHeight = dialogueLabel.getWorkingLayout().getHeight();
 
-        // Cập nhật cell với label mới
         dialogueLabelCell.setActor(dialogueLabel);
 
         // Grow upward only when full wrapped content exceeds compact 58px panel
-        float nameHeight = nameLabel.getPrefHeight();
+        float nameHeight = safeName.isBlank() ? 0f : nameLabel.getPrefHeight();
         float compactNeeded = COMPACT_PAD_TOP + nameHeight + NAME_PAD_BOTTOM + wrappedTextHeight + COMPACT_PAD_BOTTOM;
         boolean expanded = compactNeeded > COMPACT_HEIGHT;
 
@@ -220,12 +215,11 @@ public class DialogueBox extends Table implements Disposable {
         setSize(BOX_WIDTH, targetHeight);
         setPosition(BOX_X, BOX_Y);
 
-        // Buộc Table recompute layout ngay với kích thước mới
         invalidateHierarchy();
         validate();
     }
 
-    /** Overload không cần faceset. */
+    /** Overload without faceset. */
     public void show(String npcName, String text) {
         show(npcName, text, null);
     }

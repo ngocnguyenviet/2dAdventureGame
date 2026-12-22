@@ -34,9 +34,12 @@ import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.Animation2D;
 import io.github.com.group31.component.Animation2D.AnimationType;
 import io.github.com.group31.component.Attack;
+import io.github.com.group31.component.BombComponent;
+import io.github.com.group31.component.Chest;
 import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
 import io.github.com.group31.component.Dead;
+import io.github.com.group31.component.Door;
 import io.github.com.group31.component.Experience;
 import io.github.com.group31.component.Facing;
 import io.github.com.group31.component.Facing.FacingDirection;
@@ -49,16 +52,22 @@ import io.github.com.group31.component.Move;
 import io.github.com.group31.component.Physic;
 import io.github.com.group31.component.Player;
 import io.github.com.group31.component.Projectile;
+import io.github.com.group31.component.Respawnable;
+import io.github.com.group31.component.ScarecrowComponent;
 import io.github.com.group31.component.Tiled;
 import io.github.com.group31.component.Transform;
 import io.github.com.group31.component.Trigger;
 import io.github.com.group31.input.GameControllerState;
 import io.github.com.group31.input.KeyboardController;
+import io.github.com.group31.puzzle.ScarecrowPuzzleManager;
 import io.github.com.group31.quest.QuestManager;
+import io.github.com.group31.save.RespawnState;
 import io.github.com.group31.system.AttackSystem;
+import io.github.com.group31.system.BombSystem;
 import io.github.com.group31.system.ControllerSystem;
 import io.github.com.group31.system.DamagedSystem;
 import io.github.com.group31.system.DeadSystem;
+import io.github.com.group31.system.DoorSystem;
 import io.github.com.group31.system.FacingSystem;
 import io.github.com.group31.system.FsmSystem;
 import io.github.com.group31.system.ItemSystem;
@@ -67,6 +76,7 @@ import io.github.com.group31.system.PhysicMoveSystem;
 import io.github.com.group31.system.PhysicSystem;
 import io.github.com.group31.system.ProjectileSystem;
 import io.github.com.group31.system.TriggerSystem;
+import io.github.com.group31.tiled.TiledAshleyConfigurator;
 import io.github.com.group31.ui.model.GameViewModel;
 
 import java.io.ByteArrayOutputStream;
@@ -108,9 +118,12 @@ public final class CombatAndDeathRegressionCheck {
             testMeleeMultiFixtureSimultaneousSensorsDeadAndRepeat();
             testAiMeleeAndAttackerDeathMidSwing();
             testRangedNoDelayedMeleeLocksAndMidActionSwitch();
+            testWeaponPoses();
+            testShootingBesideWall();
             testRangedCloseFarDirectionAndWandAutoAim();
             testProjectileBothContactOrdersSensorsWallsExpiryAndMultiContact();
             testGreenTowerStabilityBossImmunityGatesXpAndPlayerDeath();
+            testNamPhongScarecrowBossDropSnowSpriteRespawnDoorsChestsAndBombs();
         } finally {
             Gdx.app = prevApp;
         }
@@ -272,6 +285,85 @@ public final class CombatAndDeathRegressionCheck {
             checkNear(Life.MAPPER.get(closeEnemy).getLife(),
                 200f - Weapon.BOW.damage - Weapon.MAGIC_WAND.damage - 100f, 0.01f,
                 "Subsequent SWORD swing deals exact configured 100 melee damage");
+        }
+    }
+
+    private static void testWeaponPoses() {
+        for (int hz : new int[]{30, 60, 120}) {
+            float dt = 1f / hz;
+            for (FacingDirection dir : FacingDirection.values()) {
+                for (Weapon weapon : new Weapon[]{Weapon.SWORD, Weapon.RUSTY_SWORD, Weapon.BOW, Weapon.MAGIC_WAND}) {
+                    CombatState state = new CombatState();
+                    Attack attack = new Attack(100f, .2f, null);
+                    var pose = state.pose;
+                    pose.update(state, attack, dir, false, false, dt);
+                    state.unlockWeapon(weapon);
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.pickup == weapon && state.getCurrentWeapon() == Weapon.FIST,
+                        "Pickup previews the item without equipping it");
+                    state.nextWeapon();
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.scale > 0f && pose.scale < 1f, "Draw starts at a partial scale");
+                    if (weapon.isMelee()) attack.startMeleeAttack();
+                    else attack.startRangedAttack();
+                    for (int i = 1; i <= hz / 5; i++) {
+                        attack.decAttackTimer(dt);
+                        pose.update(state, attack, dir, false, false, dt);
+                        if (i == 1 && weapon.isRanged()) check(pose.flash > .8f, "Release is immediate");
+                        check(Float.isFinite(pose.angle) && Math.abs(pose.x) < .7f && Math.abs(pose.y) < .8f,
+                            "Grip stays within the player frame");
+                    }
+                    attack.finishAttack();
+                    if (weapon.isMelee()) {
+                        float angle = switch (dir) {
+                            case RIGHT -> 0f;
+                            case LEFT -> 180f;
+                            case UP -> 90f;
+                            case DOWN -> -90f;
+                        };
+                        checkNear(pose.angle, angle, .01f, "Blade crosses target at impact");
+                        checkNear(pose.flash, 1f, .01f, "Arc peaks at impact");
+                    }
+                    for (int i = 0; i < hz / 5; i++) pose.update(state, attack, dir, false, false, dt);
+                    check(pose.flash == 0f && pose.scale == 1f && pose.pickup == null, "Attack settles");
+                    state.nextWeapon();
+                    pose.update(state, attack, dir, false, false, dt);
+                    check(pose.holstered == weapon && pose.scale < 1f, "Switch to fists stows the weapon");
+                    attack.startMeleeAttack();
+                    pose.update(state, attack, dir, false, true, dt);
+                    check(pose.scale == 0f && pose.flash == 0f, "Roll or death hides the weapon");
+                    attack.cancelAttack();
+                    pose.update(state, attack, dir, true, false, dt);
+                    check(pose.scale < 1f && pose.flash == 0f, "Return without replaying an interrupted strike");
+                }
+            }
+        }
+    }
+
+    private static void testShootingBesideWall() {
+        try (Harness h = new Harness()) {
+            h.combatState.unlockWeapon(Weapon.BOW);
+            h.combatState.nextWeapon();
+            // Mirror Ice 1 where the head overlaps a bush but the feet are clear.
+            Body body = Physic.MAPPER.get(h.player).getBody();
+            for (int i = body.getFixtureList().size - 1; i >= 0; i--) {
+                Fixture f = body.getFixtureList().get(i);
+                if (!f.isSensor()) body.destroyFixture(f);
+            }
+            PolygonShape feet = new PolygonShape();
+            feet.setAsBox(.25f, .15f, new Vector2(.5f, .2f), 0f);
+            body.createFixture(feet, 0f);
+            feet.dispose();
+            h.addWall(0f, .4f, 1f, .5f, "environment");
+            Entity target = h.addEnemy(0f, -3f, 20, 0f, 1f, .3f, false, false, 10f, 9);
+            h.facing.setDirection(FacingDirection.DOWN);
+            h.tap(Input.Keys.SPACE, DT_60);
+            h.stepFrames(24, DT_60);
+            checkNear(Life.MAPPER.get(target).getLife(), 20f - Weapon.BOW.damage, .01f, "Shoot away from bush");
+            h.facing.setDirection(FacingDirection.UP);
+            h.tap(Input.Keys.SPACE, DT_60);
+            h.stepFrames(5, DT_60);
+            check(h.countProjectiles() == 0, "The same bush blocks a shot toward it");
         }
     }
 
@@ -622,6 +714,165 @@ public final class CombatAndDeathRegressionCheck {
         }
     }
 
+    private static void testNamPhongScarecrowBossDropSnowSpriteRespawnDoorsChestsAndBombs() {
+        RespawnState.getInstance().setEntityRespawnTimes(null);
+        ScarecrowPuzzleManager.INSTANCE.reset();
+        QuestManager.INSTANCE.reset();
+
+        try (Harness h = new Harness()) {
+            TiledAshleyConfigurator cfg = new TiledAshleyConfigurator(h.engine, h.world, null);
+            h.engine.removeSystem(h.engine.getSystem(DeadSystem.class));
+            h.engine.addSystem(new DeadSystem(h.viewModel, cfg));
+            h.engine.addSystem(new BombSystem(h.game.getAudioService(), h.viewModel));
+            h.engine.addSystem(new DoorSystem());
+
+            QuestManager.INSTANCE.setConfigurator(cfg);
+            QuestManager.INSTANCE.setViewModel(h.viewModel);
+            QuestManager.INSTANCE.setPlayer(h.player);
+
+            // 1. Scarecrow puzzle: melee hits increment counters and reveal hidden silver cup
+            Entity silverCup = h.engine.createEntity();
+            Body cupBody = h.createCombatBody(silverCup, 10f, 10f, BodyDef.BodyType.StaticBody, 0.25f, false, false);
+            silverCup.add(new Graphic(null, Color.WHITE.cpy()))
+                .add(new Physic(cupBody, new Vector2(cupBody.getPosition())))
+                .add(new Transform(new Vector2(9.5f, 9.5f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            h.engine.addEntity(silverCup);
+
+            ScarecrowPuzzleManager.INSTANCE.reset();
+            ScarecrowPuzzleManager.INSTANCE.setViewModel(h.viewModel);
+            ScarecrowPuzzleManager.INSTANCE.registerSilverCup(silverCup);
+            check(Graphic.MAPPER.get(silverCup).getColor().a == 0f && !cupBody.isActive(),
+                "Silver cup starts hidden and inactive before scarecrow puzzle solved");
+
+            Entity sc1 = h.addScarecrow(0.8f, 0f, 1);
+            Entity sc2 = h.addScarecrow(0.8f, 4f, 2);
+            Entity sc3 = h.addScarecrow(0.8f, 8f, 3);
+            h.facing.setDirection(FacingDirection.RIGHT);
+
+            // Hit scarecrow 1 once
+            h.movePlayerCenterTo(0f, 0f);
+            h.tap(Input.Keys.SPACE, DT_60);
+            h.stepFrames(16, DT_60);
+            check(ScarecrowPuzzleManager.INSTANCE.getHits(1) == 1 && !ScarecrowPuzzleManager.INSTANCE.isSolved(),
+                "Scarecrow 1 registers 1 hit");
+
+            // Hit scarecrow 2 twice
+            h.movePlayerCenterTo(0f, 4f);
+            for (int i = 0; i < 2; i++) {
+                h.tap(Input.Keys.SPACE, DT_60);
+                h.stepFrames(16, DT_60);
+            }
+            check(ScarecrowPuzzleManager.INSTANCE.getHits(2) == 2 && !ScarecrowPuzzleManager.INSTANCE.isSolved(),
+                "Scarecrow 2 registers 2 hits");
+
+            // Hit scarecrow 3 three times -> puzzle solved!
+            h.movePlayerCenterTo(0f, 8f);
+            for (int i = 0; i < 3; i++) {
+                h.tap(Input.Keys.SPACE, DT_60);
+                h.stepFrames(16, DT_60);
+            }
+            check(ScarecrowPuzzleManager.INSTANCE.getHits(3) == 3 && ScarecrowPuzzleManager.INSTANCE.isSolved(),
+                "Scarecrow puzzle solved on 1/2/3 hits");
+            check(Graphic.MAPPER.get(silverCup).getColor().a == 1f && cupBody.isActive(),
+                "Solved scarecrow puzzle reveals and activates Silver Cup");
+            ScarecrowPuzzleManager.INSTANCE.reset();
+            check(!ScarecrowPuzzleManager.INSTANCE.isSolved() && ScarecrowPuzzleManager.INSTANCE.getHits(1) == 0,
+                "ScarecrowPuzzleManager.reset clears static puzzle state");
+            h.engine.removeEntity(sc1);
+            h.engine.removeEntity(sc2);
+            h.engine.removeEntity(sc3);
+
+            // 2. Boss death spawns Laurel Leaf once + Snow Sprite death at Stage 18 spawns Frozen Heart & registers Respawnable
+            h.movePlayerCenterTo(0f, 0f);
+            Entity boss = h.addBoss(0.8f, 0f, 100, 10f);
+            Life.MAPPER.get(boss).setLife(0f);
+            h.stepFrames(120, DT_60);
+            int laurelCount = 0;
+            for (Entity e : h.engine.getEntitiesFor(Family.all(Item.class).get())) {
+                if (Item.MAPPER.get(e).getType() == Item.Type.LAUREL_LEAF) laurelCount++;
+            }
+            check(laurelCount == 1, "GiantBlueSamurai death spawns exactly 1 Laurel Leaf");
+
+            QuestManager.INSTANCE.restoreState(18, 4, 5, true, false, true);
+            Entity snowSprite = h.addEnemy(5f, 5f, 20, 0f, 1f, 0.3f, false, false, 10f, 19);
+            snowSprite.add(new Respawnable("ICEMAP1_33", -1f));
+            Life.MAPPER.get(snowSprite).setLife(0f);
+            h.stepFrames(120, DT_60);
+            int frozenHeartCount = 0;
+            for (Entity e : h.engine.getEntitiesFor(Family.all(Item.class).get())) {
+                if (Item.MAPPER.get(e).getType() == Item.Type.FROZEN_HEART) frozenHeartCount++;
+            }
+            check(frozenHeartCount == 1, "Snow Sprite death at Stage 18 spawns Frozen Heart once");
+            check(Long.valueOf(Long.MAX_VALUE).equals(RespawnState.getInstance().getEntityRespawnTimes().get("ICEMAP1_33")),
+                "Permanent (-1f) Respawnable death stores exact Long.MAX_VALUE");
+
+            // 3. DoorSystem: opens near player (sensor=true) and closes after leaving >= 0.5s (sensor=false)
+            TextureRegion closedReg = new TextureRegion();
+            TextureRegion openReg = new TextureRegion();
+            Entity door = h.engine.createEntity();
+            Body doorBody = h.createCombatBody(door, 0f, -3f, BodyDef.BodyType.StaticBody, 0.3f, false, false);
+            door.add(new Door(closedReg, openReg, 90f))
+                .add(new Graphic(closedReg, Color.WHITE.cpy()))
+                .add(new Transform(new Vector2(-0.5f, -3.5f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f))
+                .add(new Physic(doorBody, new Vector2(doorBody.getPosition())));
+            h.engine.addEntity(door);
+
+            h.movePlayerCenterTo(0f, -3f);
+            h.step(DT_60);
+            check(Door.MAPPER.get(door).isOpen() && doorBody.getFixtureList().first().isSensor()
+                && Graphic.MAPPER.get(door).getRegion() == openReg,
+                "DoorSystem opens door and sets fixture to sensor near player");
+
+            h.movePlayerCenterTo(0f, 0f);
+            h.stepFrames(40, DT_60); // > 0.5s close delay
+            check(!Door.MAPPER.get(door).isOpen() && !doorBody.getFixtureList().first().isSensor()
+                && Graphic.MAPPER.get(door).getRegion() == closedReg,
+                "DoorSystem closes door and restores solid fixture after player leaves");
+
+            // 4. Chest interaction: exact WEAPON_RUSTY_SWORD + RespawnState registration, and trap chest damage
+            Entity weaponChest = h.engine.createEntity();
+            weaponChest.add(new Chest(closedReg, openReg, "WEAPON_RUSTY_SWORD", 0f))
+                .add(new Respawnable("VILLAGE_CHEST_1", 60f))
+                .add(new Graphic(closedReg, Color.WHITE.cpy()))
+                .add(new Transform(new Vector2(0.2f, 0f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            h.engine.addEntity(weaponChest);
+
+            h.tap(Input.Keys.E, DT_60);
+            check(Chest.MAPPER.get(weaponChest).isOpen(), "E opens nearby chest");
+            check(h.combatState.getUnlockedWeapons().contains(Weapon.RUSTY_SWORD)
+                && !h.combatState.getUnlockedWeapons().contains(Weapon.SWORD),
+                "Chest with WEAPON_RUSTY_SWORD unlocks exact RUSTY_SWORD (not SWORD)");
+            check(RespawnState.getInstance().isRespawning("VILLAGE_CHEST_1"),
+                "Opened Respawnable chest registers respawn timer in RespawnState");
+
+            Entity trapChest = h.engine.createEntity();
+            trapChest.add(new Chest(closedReg, openReg, "TRAP", 3f))
+                .add(new Graphic(closedReg, Color.WHITE.cpy()))
+                .add(new Transform(new Vector2(-0.2f, 0f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f));
+            h.engine.addEntity(trapChest);
+            Life playerLife = Life.MAPPER.get(h.player);
+            playerLife.setLife(20f);
+            h.tap(Input.Keys.E, DT_60);
+            h.step(DT_60);
+            checkNear(playerLife.getLife(), 17f, 0.01f, "Trap chest deals configured 3 damage to player");
+
+            // 5. BombSystem: detonates after timer, removes bomb entity, and deals 4 damage to nearby player
+            Entity bomb = h.engine.createEntity();
+            bomb.add(new BombComponent())
+                .add(new Transform(new Vector2(-0.25f, -0.25f), 1, new Vector2(0.5f, 0.5f), new Vector2(1f, 1f), 0f, 0f));
+            h.engine.addEntity(bomb);
+            float hpBeforeBomb = playerLife.getLife();
+            h.stepFrames(65, DT_60); // > 1.0s fuse
+            check(h.engine.getEntitiesFor(Family.all(BombComponent.class).get()).size() == 0,
+                "Exploded bomb is removed from engine");
+            checkNear(playerLife.getLife(), hpBeforeBomb - 4f, 0.01f,
+                "Bomb explosion deals 4 damage to nearby player");
+
+            RespawnState.getInstance().setEntityRespawnTimes(null);
+            QuestManager.INSTANCE.reset();
+        }
+    }
+
     private static void addCustomSensor(Body body, float cx, float cy, float hw, float hh, String userData) {
         PolygonShape shape = new PolygonShape();
         shape.setAsBox(hw, hh, new Vector2(cx, cy), 0f);
@@ -783,6 +1034,17 @@ public final class CombatAndDeathRegressionCheck {
                 .add(new Animation2D(AtlasAsset.OBJECTS, "slime", AnimationType.IDLE, Animation.PlayMode.LOOP, 1f))
                 .add(new Experience(xpReward))
                 .add(new Tiled(tileId))
+                .add(new Transform(new Vector2(x - 0.5f, y - 0.5f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f))
+                .add(new Physic(body, new Vector2(body.getPosition())));
+            engine.addEntity(e);
+            return e;
+        }
+
+        Entity addScarecrow(float x, float y, int index) {
+            Entity e = engine.createEntity();
+            Body body = createCombatBody(e, x, y, BodyDef.BodyType.StaticBody, 0.3f, false, false);
+            e.add(new ScarecrowComponent(index))
+                .add(new Life(99999, 9999f))
                 .add(new Transform(new Vector2(x - 0.5f, y - 0.5f), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f))
                 .add(new Physic(body, new Vector2(body.getPosition())));
             engine.addEntity(e);

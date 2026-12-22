@@ -25,15 +25,19 @@ import io.github.com.group31.ai.AnimationState;
 import io.github.com.group31.asset.AtlasAsset;
 import io.github.com.group31.asset.SoundAsset;
 import io.github.com.group31.audio.AudioService;
+import io.github.com.group31.combat.Weapon;
 import io.github.com.group31.component.Ai;
 import io.github.com.group31.component.Animation2D;
 import io.github.com.group31.component.Animation2D.AnimationType;
 import io.github.com.group31.component.Attack;
+import io.github.com.group31.component.CombatState;
 import io.github.com.group31.component.Controller;
 import io.github.com.group31.component.Dead;
 import io.github.com.group31.component.Facing;
 import io.github.com.group31.component.Facing.FacingDirection;
 import io.github.com.group31.component.Fsm;
+import io.github.com.group31.component.Inventory;
+import io.github.com.group31.component.Item;
 import io.github.com.group31.component.Life;
 import io.github.com.group31.component.Move;
 import io.github.com.group31.component.Npc;
@@ -78,6 +82,7 @@ public final class MovementAndDashRegressionCheck {
         Box2D.init();
 
         testAliasesOppositesDuplicatesAndDiagonals();
+        testShortcutsQuestInventoryPotionAndWeaponSwitch();
         testUiArrowNavigationAndReset();
         testModalContextSwitchesAndStaleAliases();
         testFocusLossPauseAndPortalReset();
@@ -127,7 +132,16 @@ public final class MovementAndDashRegressionCheck {
             h.keyUp(Input.Keys.D);
             h.step(DT_60);
 
-            // I + TAB overlapping aliases toggle menu once
+            h.tap(Input.Keys.TAB, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab opens the map");
+            h.tap(Input.Keys.I, DT_60);
+            check(h.viewModel.getCurrentTab() == 0, "I selects inventory from the map");
+            h.tap(Input.Keys.TAB, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab returns to the map");
+            h.tap(Input.Keys.TAB, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Second Tab closes the map");
+
+            // Simultaneous shortcuts open only one panel.
             h.keyDown(Input.Keys.I);
             h.keyDown(Input.Keys.TAB);
             h.step(DT_60);
@@ -137,11 +151,80 @@ public final class MovementAndDashRegressionCheck {
             check(h.viewModel.isMenuOpen(), "Releasing I while TAB held keeps menu open");
             h.keyUp(Input.Keys.TAB);
             h.tap(Input.Keys.TAB, DT_60);
-            check(!h.viewModel.isMenuOpen(), "Next TAB closes menu");
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 2, "Tab selects map from inventory");
+            h.tap(Input.Keys.ESCAPE, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Escape closes the map");
 
             // Escape in gameplay still opens MenuScreen
             h.tap(Input.Keys.ESCAPE, DT_60);
             check(h.game.lastScreen == MenuScreen.class, "Escape routes to MenuScreen");
+        }
+    }
+
+    private static void testShortcutsQuestInventoryPotionAndWeaponSwitch() {
+        try (Harness h = new Harness()) {
+            // Q opens Quest tab (1) directly while stopping held movement
+            h.keyDown(Input.Keys.D);
+            h.step(DT_60);
+            checkVec(h.move.getDirection(), 1f, 0f, "Moving right before Q shortcut");
+            h.tap(Input.Keys.Q, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 1,
+                "Q opens menu directly on Quest tab (1)");
+            checkVec(h.move.getDirection(), 0f, 0f, "Q stops locomotion at modal boundary");
+
+            // Pressing I while on Quest tab switches to Inventory tab (0) without closing
+            h.tap(Input.Keys.I, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 0,
+                "I switches open menu from Quest (1) to Inventory (0)");
+
+            // Pressing Q again switches back to Quest (1), then Q closes menu
+            h.tap(Input.Keys.Q, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 1,
+                "Q switches open menu from Inventory (0) to Quest (1)");
+            h.tap(Input.Keys.Q, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Pressing Q while on Quest tab closes menu");
+            h.step(DT_60);
+            checkVec(h.move.getDirection(), 0f, 0f, "Stale D does not auto-resume after closing Quest menu");
+            h.keyUp(Input.Keys.D);
+
+            // I opens directly on Inventory (0), pressing I again closes menu
+            h.tap(Input.Keys.I, DT_60);
+            check(h.viewModel.isMenuOpen() && h.viewModel.getCurrentTab() == 0,
+                "I opens menu directly on Inventory tab (0)");
+            h.tap(Input.Keys.I, DT_60);
+            check(!h.viewModel.isMenuOpen(), "Pressing I while on Inventory tab closes menu");
+
+            // H drinks potion directly without prior inventory selection
+            Life life = Life.MAPPER.get(h.player);
+            Inventory inv = Inventory.MAPPER.get(h.player);
+            life.setLife(10f);
+            inv.addItem(Item.Type.POTION_HEALTH, 2);
+            inv.addItem(Item.Type.HEART_CONTAINER, 1);
+            h.tap(Input.Keys.H, DT_60);
+            checkNear(life.getLife(), 14f, 0.01f, "H hotkey heals +4 HP with potion even when nothing selected");
+            check(inv.getItemCount(Item.Type.POTION_HEALTH) == 1, "H hotkey consumes 1 potion");
+
+            // Selecting Heart Container and using via UI USE button increases max HP +4 and full heals
+            h.viewModel.setSelectedItemType(Item.Type.HEART_CONTAINER);
+            h.viewModel.useInventoryItem();
+            h.step(DT_60);
+            checkNear(life.getMaxLife(), 24f, 0.01f, "UI USE Heart Container increases Max HP by +4");
+            checkNear(life.getLife(), 24f, 0.01f, "UI USE Heart Container restores full HP");
+            check(inv.getItemCount(Item.Type.HEART_CONTAINER) == 0, "UI USE consumes Heart Container");
+
+            // V switches unlocked weapons and syncs viewModel weapon name
+            CombatState cs = CombatState.MAPPER.get(h.player);
+            cs.unlockWeapon(Weapon.RUSTY_SWORD);
+            cs.unlockWeapon(Weapon.BOW);
+            check(cs.getCurrentWeapon() == Weapon.FIST, "Starts equipped with FIST");
+            h.tap(Input.Keys.V, DT_60);
+            check(cs.getCurrentWeapon() == Weapon.RUSTY_SWORD
+                && Weapon.RUSTY_SWORD.displayName.equals(h.viewModel.getCurrentWeaponName()),
+                "V switches to RUSTY_SWORD and syncs HUD");
+            h.tap(Input.Keys.V, DT_60);
+            check(cs.getCurrentWeapon() == Weapon.BOW
+                && Weapon.BOW.displayName.equals(h.viewModel.getCurrentWeaponName()),
+                "V switches to BOW and syncs HUD");
         }
     }
 
@@ -548,6 +631,8 @@ public final class MovementAndDashRegressionCheck {
             player.add(new Player()).add(new Controller()).add(move).add(facing).add(fsm).add(anim)
                 .add(new Attack(10f, 0.2f, SoundAsset.SWING))
                 .add(new Life(20, 0f))
+                .add(new Inventory())
+                .add(new CombatState())
                 .add(new Transform(new Vector2(), 1, new Vector2(1f, 1f), new Vector2(1f, 1f), 0f, 0f))
                 .add(new Physic(body, new Vector2(body.getPosition())));
             engine.addEntity(player);

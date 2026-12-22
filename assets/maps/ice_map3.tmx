@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="10" nextobjectid="11">
+<map version="1.10" tiledversion="1.12.2" orientation="orthogonal" renderorder="right-down" width="30" height="20" tilewidth="16" tileheight="16" infinite="0" nextlayerid="10" nextobjectid="18">
  <tileset firstgid="1" source="TilesetRelief.tsx"/>
  <tileset firstgid="241" source="TilesetNature.tsx"/>
  <tileset firstgid="745" source="TilesetReliefDetail.tsx"/>
@@ -36,6 +36,7 @@
  <objectgroup id="9" name="trigger">
   <object id="4" name="portal_trigger" x="41.4316" y="31.8316" width="28.8" height="10.6105">
    <properties>
+    <property name="requiresItem" value="GOLD_KEY"/>
     <property name="targetMap" value="DUNGEONMAP2"/>
     <property name="targetX" type="float" value="240.5"/>
     <property name="targetY" type="float" value="299.5"/>
@@ -48,6 +49,7 @@
     <property name="targetY" type="float" value="68.5"/>
    </properties>
   </object>
+  <object id="17" name="checkpoint_trigger" x="38.3636" y="54.5455" width="35.0909" height="18.9091"/>
  </objectgroup>
  <layer id="2" name="floor2" width="30" height="20">
   <data encoding="csv">
@@ -150,6 +152,38 @@
    <properties>
     <property name="camFollow" type="bool" value="true"/>
     <property name="controller" type="bool" value="true"/>
+   </properties>
+  </object>
+  <object id="11" name="black_smith" gid="2197" x="337.272" y="107.608" width="16" height="16">
+   <properties>
+    <property name="dialogue" value="Who are you? This is no place for the weak."/>
+    <property name="faceset" value="ui/npc_faceset/black_smith.png"/>
+    <property name="npcName" value="black_smith"/>
+   </properties>
+  </object>
+  <object id="12" gid="2199" x="36" y="94" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="13" gid="2199" x="80.7694" y="297.774" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="14" gid="2199" x="323.337" y="140.363" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="15" gid="2199" x="178.313" y="139.331" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
+   </properties>
+  </object>
+  <object id="16" gid="2199" x="83.866" y="203.843" width="9.80678" height="8.29068">
+   <properties>
+    <property name="respawnTime" type="float" value="-1"/>
    </properties>
   </object>
  </objectgroup>
