@@ -1,8 +1,9 @@
+# Run from repository root. Read-only diagnostic script.
 from PIL import Image
 
 player = Image.open("assets_raw/objects/player/idle_down_00.png").convert("RGBA")
-shadow = Image.open("Ninja Adventure - Asset Pack/Actor/Character/Shadow.png").convert("RGBA")
-ninja = Image.open("Ninja Adventure - Asset Pack/Actor/Character/NinjaGreen/SeparateAnim/Idle.png").convert("RGBA").crop((0, 0, 16, 16))
+shadow = Image.open("assets_raw/vendor/Ninja Adventure - Asset Pack/Actor/Character/Shadow.png").convert("RGBA")
+ninja = Image.open("assets_raw/vendor/Ninja Adventure - Asset Pack/Actor/Character/NinjaGreen/SeparateAnim/Idle.png").convert("RGBA").crop((0, 0, 16, 16))
 
 # Let's test different sy values to see which one has the minimum difference
 min_diff = 9999

@@ -87,11 +87,41 @@ graph TD
 
 ---
 
+## 📁 Repository Layout
+
+| Path | Category | Purpose |
+|---|---|---|
+| `core/` | Code | Game engine, Ashley ECS systems/components, MVVM UI, save/load, and maps |
+| `lwjgl3/` | Code | Desktop launcher, packaging, and `regressionTest` verification checks |
+| `util/` | Tool (Gradle) | Texture packer (`:util:packTextures`, reads `assets_raw/objects` -> `assets/graphics`) |
+| `assets/` | Runtime | Packaged audio, graphics, maps and UI. Git and JAR builds exclude local `save.json*` files. |
+| `assets_raw/` | Source | Unpackaged working art/UI sources (`objects/`, `ui/`, `Outdoor decoration/`) |
+| `assets_raw/vendor/` | Source | Intact third-party source asset packs (`2D Pixel Dungeon Asset Pack v2.0/`, `Ninja Adventure - Asset Pack/`) |
+| `assets_raw/ui/sceneComposer.scmp` | Source | Historical Skin Composer project. Relink absolute Windows paths before editing. |
+| `tools/art/` | Python | Art helpers. The original `giant_blue_samurai` input for `copy_samurai.py` is missing. |
+| `tools/legacy/` | Python | One-off map and art scripts with crop samples. Pass a source PNG to `copy_jungle_map_key.py`. |
+
+The unused Tiled editor tileset `assets/maps/object_ice.tsx` references the Ninja Adventure pack in `assets_raw/vendor/`.
+
+---
+
 ## ⚙️ Setup and Installation
 
 ### Prerequisites
-*   Java Development Kit **(JDK) 17** or higher installed.
+*   Java Development Kit **(JDK) 17** or higher installed (Gradle compiles with `--release 17` / Java 17 bytecode output across all subprojects).
 *   An IDE (e.g., IntelliJ IDEA or Eclipse) with Gradle support.
+
+### Build and verify from the repository root
+```bash
+# Build, run regression tests, and verify JAR packaging (no local saves leaked)
+./gradlew --no-daemon build test :lwjgl3:dist
+
+# Individual verification tasks (also run by check/test)
+./gradlew --no-daemon :lwjgl3:verifyMovementAndDash :lwjgl3:verifySaveAndQuest :lwjgl3:verifyCombatAndDeath :lwjgl3:verifyPackaging
+
+```
+
+Run Python helpers from the repository root. Read their headers first because some edit assets and maps in place. Use `./gradlew :util:packTextures` only when regenerating the atlas from `assets_raw/objects`.
 
 ### Run in Development Mode
 Clone the repository, open a terminal in the root directory, and execute:
@@ -115,7 +145,7 @@ Compile the project and bundle all resources into a single executable JAR file:
 Once the build is complete, the executable file will be generated under:
 `lwjgl3/build/libs/mystictutorial-1.0.0.jar`
 
-You can run this file directly on any machine with Java installed:
+You can run this file directly on any machine with Java 17+ installed (local saves are written to the working directory, so run from a separate folder if you want an isolated save):
 ```bash
 java -jar lwjgl3/build/libs/mystictutorial-1.0.0.jar
 ```

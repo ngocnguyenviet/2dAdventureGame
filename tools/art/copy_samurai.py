@@ -1,7 +1,10 @@
+# Run from repository root. One-off modifying script.
+# Note: The expected source directory below is NOT present in the repository
+# (missing input; retained for reference only).
 import os
 from PIL import Image
 
-src_dir = "Ninja Adventure - Asset Pack/giant_blue_samurai"
+src_dir = "assets_raw/vendor/Ninja Adventure - Asset Pack/giant_blue_samurai"
 dest_dir = "assets_raw/objects/GiantBlueSamurai_Idle_00"
 map_preview_dir = "assets/maps/objects"
 

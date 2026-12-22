@@ -172,3 +172,6 @@ save.json
 save.json.*
 assets/save.json
 assets/save.json.*
+
+## Logs
+*.log

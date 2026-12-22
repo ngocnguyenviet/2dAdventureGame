@@ -1,3 +1,4 @@
+# Run from repository root. Modifying script: overwrites assets/maps/objects/<npc>.png.
 import shutil
 import os
 

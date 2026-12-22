@@ -1,3 +1,4 @@
+# One-off legacy read-only inspection script (run from repository root).
 import xml.etree.ElementTree as ET
 import base64
 import zlib

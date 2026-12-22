@@ -1,5 +1,18 @@
 # Orca progress
 
+## Repository cleanup and original campaign
+
+Run `run_9ad425f4d4a4` starts from a990753 on improve-libgdx-game. The owner requested a cleanup and GitHub publication before new features. The SSH push dry run succeeded for this branch. The default main branch is outside the publishing scope.
+
+| Work | State | Owner | Deliverable and dependency |
+|---|---|---|---|
+| C1 · task_5aa7249150ed | APPROVED | Antigravity Helium High | Source packs under assets_raw/vendor, editor project under assets_raw/ui, tools grouped under tools/art and tools/legacy. Path checks and desktop build passed. |
+| C1-R · task_e55b634554da | IN_PROGRESS | Codex | Review passed. Publish the approved branch and verify remote HEAD. |
+| Campaign | PENDING | Codex design, Antigravity Neon High | After publication, use the owner's four-region brief. Compare local 2a2c9da as a read-only reference for existing quest work. |
+| Weapon motion | PENDING | Codex design, Antigravity Neon High | Follow campaign review. Verify hand placement, interaction, transitions and timing against the approved combat behavior. |
+
+## Initial repair and polish
+
 Run `run_5ca8049ebf10` · branch `improve-libgdx-game` · starting revision `987720131db72d447bb044c1ff87336626df79f4`. Sequential work in hawkfish. All gates require independent Codex review. Model names for pending work are assignments.
 
 | Gate | State | Owner | Evidence, open work and next step |

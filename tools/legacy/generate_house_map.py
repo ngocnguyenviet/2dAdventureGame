@@ -1,3 +1,4 @@
+# One-off legacy script (run from repository root). Modifying script: overwrites assets/maps/village_house.tmx.
 import base64
 import zlib
 import struct

@@ -1,3 +1,4 @@
+# One-off legacy script (run from repository root). Modifying script: edits assets/maps/village.tmx.
 import xml.etree.ElementTree as ET
 
 def add_door():

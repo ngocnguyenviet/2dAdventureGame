@@ -1,8 +1,9 @@
+# One-off legacy script (run from repository root). Modifying script: overwrites weapon_rusty_sword assets.
 import shutil
 import os
 from PIL import Image
 
-src_dir = 'Ninja Adventure - Asset Pack/Items/Weapons/Stick'
+src_dir = 'assets_raw/vendor/Ninja Adventure - Asset Pack/Items/Weapons/Stick'
 dest_raw_dir = 'assets_raw/objects/weapon_rusty_sword'
 dest_maps_dir = 'assets/maps/objects'
 

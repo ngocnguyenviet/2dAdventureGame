@@ -1,12 +1,13 @@
+# Run from repository root. Modifying script: writes sliced frames under assets_raw/objects/<npc>/.
 import os
 from PIL import Image
 
 def slice_npc(char_name, out_folder_name):
-    base_dir = f"Ninja Adventure - Asset Pack/Actor/Character/{char_name}/SeparateAnim"
+    base_dir = f"assets_raw/vendor/Ninja Adventure - Asset Pack/Actor/Character/{char_name}/SeparateAnim"
     out_dir = f"assets_raw/objects/{out_folder_name}"
     os.makedirs(out_dir, exist_ok=True)
     
-    shadow_path = "Ninja Adventure - Asset Pack/Actor/Character/Shadow.png"
+    shadow_path = "assets_raw/vendor/Ninja Adventure - Asset Pack/Actor/Character/Shadow.png"
     shadow = Image.open(shadow_path).convert("RGBA")
     
     idle_path = os.path.join(base_dir, "Idle.png")

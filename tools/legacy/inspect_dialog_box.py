@@ -1,3 +1,4 @@
+# One-off legacy read-only inspection script (run from repository root).
 from PIL import Image
 
 # Load the dialog box background texture

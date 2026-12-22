@@ -1,3 +1,4 @@
+# One-off legacy script (run from repository root). Modifying script: mutates jungle_map_key.png in place.
 from PIL import Image
 import os
 
