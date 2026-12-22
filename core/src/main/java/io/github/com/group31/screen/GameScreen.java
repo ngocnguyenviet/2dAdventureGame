@@ -153,6 +153,8 @@ public class GameScreen extends ScreenAdapter {
         this.portalTransitionPending = false;
         this.checkpointWritesBlocked = false;
 
+        disposeGameView();
+        this.viewModel.clearPropertyChanges();
         this.game.setInputProcessors(stage, keyboardController);
         resetInputAndModalState(true);
         this.viewModel.resetState();
@@ -160,7 +162,7 @@ public class GameScreen extends ScreenAdapter {
         gameView = new GameView(stage, skin, this.viewModel, this.game.getAssetService());
         this.stage.addActor(gameView);
         this.viewModel.onPropertyChange(GameViewModel.PLAYER_DEAD, Boolean.class, isDead -> {
-            if (Boolean.TRUE.equals(isDead)) {
+            if (Boolean.TRUE.equals(isDead) && this.active && sessionId == this.screenSessionId) {
                 Gdx.app.debug("GameScreen", "PLAYER_DEAD received! Switching to GameOverScreen...");
                 // postRunnable ensures screen transition happens outside engine.update()
                 Gdx.app.postRunnable(() -> {
@@ -249,6 +251,14 @@ public class GameScreen extends ScreenAdapter {
         resetInputAndModalState(false);
         this.engine.removeAllEntities();
         this.stage.clear();
+        disposeGameView();
+    }
+
+    private void disposeGameView() {
+        if (this.gameView != null) {
+            this.gameView.dispose();
+            this.gameView = null;
+        }
     }
 
     @Override
@@ -288,10 +298,7 @@ public class GameScreen extends ScreenAdapter {
         }
         this.physicWorld.dispose();
         this.stage.dispose();
-        if (gameView != null) {
-            gameView.dispose();
-            gameView = null;
-        }
+        disposeGameView();
     }
 
     private void portalTrigger(Trigger trigger, Entity player) {

@@ -7,6 +7,7 @@ import io.github.com.group31.asset.AssetService;
 import io.github.com.group31.asset.AtlasAsset;
 import io.github.com.group31.asset.SkinAsset;
 import io.github.com.group31.asset.SoundAsset;
+import io.github.com.group31.asset.TextureAsset;
 
 public class LoadingScreen extends ScreenAdapter {
 
@@ -27,6 +28,9 @@ public class LoadingScreen extends ScreenAdapter {
             assetService.queue(atlasAsset);
         }
         assetService.queue(SkinAsset.DEFAULT);
+        for (TextureAsset textureAsset : TextureAsset.values()) {
+            assetService.queue(textureAsset);
+        }
         for (SoundAsset soundAsset : SoundAsset.values()) {
             assetService.queue(soundAsset);
         }

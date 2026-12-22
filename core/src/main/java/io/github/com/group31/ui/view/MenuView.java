@@ -10,8 +10,10 @@ import com.badlogic.gdx.scenes.scene2d.ui.Image;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.Skin;
 import com.badlogic.gdx.scenes.scene2d.ui.Slider;
+import com.badlogic.gdx.scenes.scene2d.ui.Stack;
 import com.badlogic.gdx.scenes.scene2d.ui.Table;
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton;
+import com.badlogic.gdx.scenes.scene2d.utils.NinePatchDrawable;
 import com.badlogic.gdx.utils.Align;
 import com.badlogic.gdx.utils.GdxRuntimeException;
 import io.github.com.group31.ui.model.MenuViewModel;
@@ -19,6 +21,7 @@ import io.github.com.group31.ui.model.MenuViewModel;
 public class MenuView extends View<MenuViewModel> {
     private final Image selectionImg;
     private Group selectedItem;
+    private Table statusBanner;
     private Label statusLabel;
 
     public MenuView(Stage stage, Skin skin, MenuViewModel viewModel) {
@@ -38,10 +41,10 @@ public class MenuView extends View<MenuViewModel> {
     }
 
     private void updateStatusMessage(String message) {
-        if (statusLabel == null) return;
+        if (statusLabel == null || statusBanner == null) return;
         boolean hasMessage = message != null && !message.isBlank();
         statusLabel.setText(hasMessage ? message : "");
-        statusLabel.setVisible(hasMessage);
+        statusBanner.setVisible(hasMessage);
     }
 
     /**
@@ -129,14 +132,33 @@ public class MenuView extends View<MenuViewModel> {
         onEnter(textButton, this::selectMenuItem);
         contentTable.add(textButton).padTop(10.0f);
 
-        add(contentTable).align(Align.top).expandY().padTop(20f).row();
+        Table menuLayer = new Table();
+        menuLayer.align(Align.center);
+        menuLayer.add(contentTable).center();
+
+        statusBanner = new Table();
+        NinePatchDrawable bannerBg = new NinePatchDrawable(skin.getPatch("bar_frame"));
+        statusBanner.setBackground(bannerBg.tint(new Color(0.75f, 0.72f, 0.80f, 0.94f)));
+        statusBanner.pad(5f, 10f, 5f, 10f);
+        statusBanner.setTouchable(Touchable.disabled);
+        statusBanner.setVisible(false);
 
         statusLabel = new Label("", skin, "tiny");
-        statusLabel.setColor(Color.SALMON);
+        statusLabel.setColor(new Color(1f, 0.58f, 0.52f, 1f));
         statusLabel.setAlignment(Align.center);
         statusLabel.setWrap(true);
-        statusLabel.setVisible(false);
-        add(statusLabel).width(680f).padBottom(14f).align(Align.bottom);
+        statusLabel.setTouchable(Touchable.disabled);
+        statusBanner.add(statusLabel).width(460f).center();
+
+        Table statusLayer = new Table();
+        statusLayer.setTouchable(Touchable.disabled);
+        statusLayer.align(Align.bottom);
+        statusLayer.add(statusBanner).padBottom(10f).center();
+
+        Stack rootStack = new Stack();
+        rootStack.add(menuLayer);
+        rootStack.add(statusLayer);
+        add(rootStack).grow();
     }
 
     private Slider setupVolumeSlider(Table contentTable, String title, MenuOption menuOption) {
